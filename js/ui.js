@@ -1,11 +1,13 @@
 // Lanternfall UI: draws the engine's state and turns clicks into actions. No rules live here.
 (function () {
   const LF = window.LF, CORE = LF.CORE, E = LF.Engine;
-  const SCALE = 4; // scene pixels to screen pixels
-  const ui = { verb: 'look', pending: null, tab: 'story', flash: '', ptab: 'here', phone: false };
+  const AU = () => LF.Audio;
+  let SCALE = 6; // scene pixels to screen pixels: 6 on desktop, fitted to the width on a phone
+  const ui = { verb: 'look', pending: null, tab: 'story', flash: '', ptab: 'pack', phone: false, map: false, mapNote: '' };
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pos = (i, n) => (n < 2 ? 0 : (i / (n - 1)) * 100).toFixed(3) + '%';
+  const verbDef = (id) => CORE.verbs.find((x) => x.id === id);
 
   // ---------- sprites ----------
   function glyphOf(e) {
@@ -49,12 +51,21 @@
     $('hunger').hidden = S.player.fed > 0;
     const silver = E.pack().find((e) => e.stack === 'silver');
     $('silver').textContent = silver ? silver.count : 0;
+    const snd = AU() && AU().enabled();
+    $('sound-btn').textContent = snd ? 'Sound' : 'Muted';
+    $('sound-btn').setAttribute('aria-pressed', !!snd);
+    $('sound-btn').classList.toggle('on', !!snd);
+    $('map-btn').setAttribute('aria-pressed', ui.map);
+    $('map-btn').classList.toggle('on', ui.map);
   }
 
   // ---------- scene ----------
   function rect(h) { return 'left:' + h.x * SCALE + 'px;top:' + h.y * SCALE + 'px;width:' + h.w * SCALE + 'px;height:' + h.h * SCALE + 'px'; }
   function renderScene() {
     const S = E.state(), p = E.place();
+    const sc = $('scene');
+    sc.style.width = 192 * SCALE + 'px';
+    sc.style.height = 72 * SCALE + 'px';
     let html = '<img class="scene-img" src="assets/' + p.scene + '" alt="' + esc(p.name) + '" data-id="' + p.id + '">';
     (p.glows || []).forEach((g) => {
       const r = g.r * SCALE * 2;
@@ -65,25 +76,58 @@
     ents.filter((e) => e.hot).forEach((e) => {
       const fx = e.states.burning != null ? '<span class="flames"></span>' : e.states.charred ? '<span class="char"></span>' : '';
       const always = e.kind === 'exit' ? ' always' + (e.hot.x < 48 ? ' edge-l' : e.hot.x > 144 ? ' edge-r' : '') : '';
-      html += '<button class="hot' + (ui.pending === e.id ? ' pending' : '') + (S.focus === e.id ? ' focus' : '') + '" data-id="' + e.id + '" style="' + rect(e.hot) + '" aria-label="' + esc(e.name) + '">' + fx +
+      html += '<button class="hot' + (e.kind === 'npc' ? ' npc' : '') + (ui.pending === e.id ? ' pending' : '') + (S.focus === e.id ? ' focus' : '') + '" data-id="' + e.id + '" style="' + rect(e.hot) + '" aria-label="' + esc(e.name) + '">' + fx +
         '<span class="lbl' + always + '">' + (e.kind === 'exit' ? '→ ' : '') + esc(e.name) + '</span></button>';
     });
     // Loose items: drawn as icons on the scene.
+    const ip = Math.max(28, Math.round(8 * SCALE));
     ents.filter((e) => e.kind === 'item' && e.spot).forEach((e) => {
       const fx = e.states.burning != null ? '<span class="flames"></span>' : '';
-      html += '<button class="drop-item' + (ui.pending === e.id ? ' pending' : '') + '" data-id="' + e.id + '" style="left:' + e.spot.x * SCALE + 'px;top:' + e.spot.y * SCALE + 'px" aria-label="' + esc(e.name) + '">' +
-        iconHTML(e, 32) + fx + '<span class="lbl">' + esc(e.name) + '</span></button>';
+      html += '<button class="drop-item' + (ui.pending === e.id ? ' pending' : '') + (S.focus === e.id ? ' focus' : '') + '" data-id="' + e.id + '" style="left:' + e.spot.x * SCALE + 'px;top:' + (e.spot.y * SCALE - ip / 4) + 'px;width:' + ip + 'px;height:' + ip + 'px" aria-label="' + esc(e.name) + '">' +
+        iconHTML(e, ip) + fx + '<span class="lbl">' + esc(e.name) + '</span></button>';
     });
     if (p.outdoor && S.weather === 'rain') html += '<div class="rain"></div>';
     const dark = E.darkness();
     if (dark > 0) {
       const lit = E.pack().some((e) => E.has(e, 'light'));
+      const k = SCALE / 4;
       const bg = lit
-        ? 'radial-gradient(circle at 50% 78%, rgba(255,200,120,0.10) 0, rgba(8,10,30,' + (dark * 0.4) + ') 90px, rgba(8,10,30,' + dark + ') 260px)'
+        ? 'radial-gradient(circle at 50% 78%, rgba(255,200,120,0.10) 0, rgba(8,10,30,' + (dark * 0.4) + ') ' + 90 * k + 'px, rgba(8,10,30,' + dark + ') ' + 260 * k + 'px)'
         : 'rgba(8,10,30,' + dark + ')';
       html += '<div class="night" style="background:' + bg + '"></div>';
     }
-    $('scene').innerHTML = html;
+    sc.innerHTML = html;
+  }
+
+  // ---------- the map ----------
+  function renderMap() {
+    const box = $('map');
+    box.hidden = !ui.map;
+    if (!ui.map) return;
+    const M = LF.MODULE.map, S = E.state(), known = E.known();
+    const places = Object.keys(known).map(E.ent).filter((p) => p && p.map);
+    let k;
+    if (ui.phone) k = (box.clientWidth - 24) / M.w;
+    else k = Math.max(1, Math.min(Math.floor((box.clientWidth - 300) / M.w), Math.floor((box.clientHeight + 4) / M.h)));
+    let pins = '';
+    places.forEach((p) => {
+      const cls = p.id === S.place ? 'cur' : known[p.id] === 1 ? 'visited' : 'seen';
+      pins += '<button class="pin ' + cls + '" data-travel="' + p.id + '" style="left:' + p.map.x * k + 'px;top:' + p.map.y * k + 'px" aria-label="' + esc(p.name) + '">' +
+        '<span class="dot"></span><span class="pl px">' + esc(p.name.replace(/^The /, '')) + '</span></button>';
+    });
+    (M.marks || []).forEach((m) => {
+      pins += '<button class="pin fog" data-mark="' + m.id + '" style="left:' + m.x * k + 'px;top:' + m.y * k + 'px" aria-label="' + esc(m.name) + '">' +
+        '<span class="dot">?</span><span class="pl px">' + esc(m.name) + '</span></button>';
+    });
+    const rows = places.sort((a, b) => (E.route(a.id) || 0) - (E.route(b.id) || 0)).map((p) => {
+      if (p.id === S.place) return '<div class="leg cur"><span class="dot"></span><span>' + esc(p.name) + '</span><span class="mins">you are here</span></div>';
+      const mins = E.route(p.id);
+      return '<button class="leg" data-travel="' + p.id + '"><span class="dot ' + (known[p.id] === 1 ? 'visited' : 'seen') + '"></span><span>' + esc(p.name) + '</span><span class="mins">' + (mins == null ? 'no way' : mins + ' min') + '</span></button>';
+    }).join('') + (M.marks || []).map((m) => '<button class="leg fog" data-mark="' + m.id + '"><span class="dot">?</span><span>' + esc(m.name) + '</span><span class="mins">in the fog</span></button>').join('');
+    box.innerHTML = '<div class="map-legend"><div class="map-title px">' + esc(LF.MODULE.title) + '</div><div class="map-sub">' + esc(LF.MODULE.shard) + '</div>' +
+      '<div class="legs">' + rows + '</div><div class="map-note">' + esc(ui.mapNote || 'Pick a place to travel there. The walk takes time.') + '</div>' +
+      '<button id="map-close" class="btn px">Close map</button></div>' +
+      '<div class="map-canvas" style="width:' + M.w * k + 'px;height:' + M.h * k + 'px"><img src="assets/' + M.image + '" alt="Map of ' + esc(LF.MODULE.title) + '">' + pins + '</div>';
   }
 
   // ---------- story log and chronicle ----------
@@ -98,7 +142,7 @@
     $('tab-chronicle').setAttribute('aria-selected', !story);
     const box = $('log');
     if (story) {
-      box.innerHTML = S.log.map((l) => {
+      box.innerHTML = S.log.filter((l) => !l.silent).map((l) => {
         if (l.k === 'cmd') return '<div class="l-cmd px">' + esc(l.text) + '</div>';
         if (l.k === 'npc') return '<div class="l-npc"><span class="who px">' + esc(l.who) + '</span> ' + esc(l.text) + '</div>';
         if (l.k === 'sys') return '<div class="l-sys">' + esc(l.text) + '</div>';
@@ -122,7 +166,7 @@
   }
 
   function renderPrompt() {
-    const v = CORE.verbs.find((x) => x.id === ui.verb);
+    const v = verbDef(ui.verb);
     let text;
     if (ui.flash) text = ui.flash;
     else if (ui.pending) text = '<b>' + v.label + ' · ' + esc(E.ent(ui.pending).name) + '</b> — ' + v.hint2;
@@ -138,7 +182,7 @@
     }).join('');
   }
 
-  // ---------- right column ----------
+  // ---------- side panels ----------
   function row(e, indent) {
     const role = e.role ? '<span class="role">' + esc(e.role) + '</span>' : '';
     return '<button class="row' + (indent ? ' indent' : '') + (ui.pending === e.id ? ' pending' : '') + (E.state().focus === e.id ? ' focus' : '') + '" data-id="' + e.id + '">' +
@@ -150,12 +194,12 @@
     const things = ents.filter((e) => e.kind === 'item' || e.kind === 'fixture' || e.kind === 'scenery');
     const paths = ents.filter((e) => e.kind === 'exit');
     let html = '';
-    const thingRows = (list) => list.map((e) => row(e) + (E.state().entities[e.id] && e.states.searched ? E.contents(e).map((c) => row(c, true)).join('') : '')).join('');
+    const thingRows = (list) => list.map((e) => row(e) + (e.states.searched ? E.contents(e).map((c) => row(c, true)).join('') : '')).join('');
     if (people.length) html += '<div class="grp px">PEOPLE</div>' + people.map((e) => row(e)).join('');
     if (things.length) html += '<div class="grp px">THINGS</div>' + thingRows(things);
     if (paths.length) html += '<div class="grp px">PATHS</div>' + paths.map((e) => row(e)).join('');
     if (E.tooDark()) html = '<div class="l-sys" style="padding:8px 2px">It is too dark to see what is here. You need a light.</div>' + (paths.length ? '<div class="grp px">PATHS</div>' + paths.map((e) => row(e)).join('') : '');
-    $('here').innerHTML = html;
+    $('here').innerHTML = (ui.phone ? '' : '<div class="panel-h px">Here</div>') + html;
   }
 
   function renderPack() {
@@ -187,22 +231,27 @@
       (chips ? '<div class="ins-chips">' + chips + '</div>' : '') + '<p class="ins-text">' + esc(text || '') + '</p>';
   }
 
+  // On a phone, Here, Pack and Info share one tab strip. On desktop, Here always shows,
+  // and Pack and Info share the second column.
   function renderPtabs() {
+    if (!ui.phone && ui.ptab === 'here') ui.ptab = 'pack';
     document.querySelectorAll('.ptab').forEach((b) => { const on = b.dataset.ptab === ui.ptab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-    document.querySelectorAll('[data-pane]').forEach((p) => p.classList.toggle('shown', p.dataset.pane === ui.ptab));
+    document.querySelectorAll('[data-pane]').forEach((p) => p.classList.toggle('shown', p.dataset.pane === ui.ptab || (!ui.phone && p.dataset.pane === 'here')));
   }
 
   function render() {
     renderPtabs();
-    renderHeader(); renderScene(); renderLog(); renderPrompt(); renderVerbs(); renderHere(); renderPack(); renderInspector();
+    renderHeader(); renderScene(); renderMap(); renderLog(); renderPrompt(); renderVerbs(); renderHere(); renderPack(); renderInspector();
+    if (AU()) { AU().sync(); AU().cues(E.state().log); }
   }
 
   // ---------- input ----------
+  // The chosen verb stays selected until you pick another, so you can take or look at several things in a row.
   function clickEntity(id) {
     const e = E.ent(id);
     if (!e) return;
     ui.flash = '';
-    const v = CORE.verbs.find((x) => x.id === ui.verb);
+    const v = verbDef(ui.verb);
     if (v.two) {
       if (!ui.pending) {
         if (e.kind === 'place') { ui.flash = 'Pick a thing first, then what to ' + (ui.verb === 'throw' ? 'throw it at' : 'use it on') + '.'; render(); return; }
@@ -214,58 +263,70 @@
       }
       E.act(ui.verb, ui.pending, id);
       ui.pending = null;
-      ui.verb = 'look';
       render();
       return;
     }
     E.act(ui.verb, id);
-    ui.verb = 'look';
+    if (ui.verb === 'look' && e.kind !== 'place' && e.kind !== 'exit' && !ui.phone) ui.ptab = 'info';
+    render();
+  }
+
+  function pickVerb(id) {
+    const v = verbDef(id);
+    ui.flash = ''; ui.pending = null;
+    if (AU()) AU().sfx('click');
+    if (v.instant) E.act(v.id);
+    else {
+      ui.verb = v.id;
+      if (['use', 'throw', 'drop', 'eat'].indexOf(v.id) >= 0) ui.ptab = 'pack';
+    }
     render();
   }
 
   function bind() {
     document.addEventListener('click', (ev) => {
-      const t = ev.target.closest('[data-id],[data-verb],[data-ptab],#cancel,#tab-story,#tab-chronicle,#new-game');
+      const t = ev.target.closest('[data-id],[data-verb],[data-ptab],[data-travel],[data-mark],#cancel,#tab-story,#tab-chronicle,#new-game,#map-btn,#map-close,#sound-btn');
       if (!t) return;
+      if (t.dataset.travel) { const to = t.dataset.travel; ui.map = false; ui.mapNote = ''; E.travel(to); render(); return; }
+      if (t.dataset.mark) { const m = LF.MODULE.map.marks.find((x) => x.id === t.dataset.mark); ui.mapNote = m.text; renderMap(); return; }
+      if (t.id === 'map-btn' || t.id === 'map-close') { ui.map = !ui.map && t.id === 'map-btn'; ui.mapNote = ''; render(); return; }
+      if (t.id === 'sound-btn') { AU().toggle(); renderHeader(); return; }
       if (t.dataset.ptab) { ui.ptab = t.dataset.ptab; renderPtabs(); return; }
       if (t.id === 'cancel') { ui.pending = null; ui.flash = ''; render(); return; }
       if (t.id === 'tab-story') { ui.tab = 'story'; renderLog(); return; }
       if (t.id === 'tab-chronicle') { ui.tab = 'chronicle'; renderLog(); return; }
       if (t.id === 'new-game') {
-        if (window.confirm('Start a new game? This one will be lost.')) { E.newGame(); ui.verb = 'look'; ui.pending = null; ui.tab = 'story'; render(); }
+        if (window.confirm('Start a new game? This one will be lost.')) { E.newGame(); ui.verb = 'look'; ui.pending = null; ui.tab = 'story'; ui.map = false; render(); }
         return;
       }
-      if (t.dataset.verb) {
-        const v = CORE.verbs.find((x) => x.id === t.dataset.verb);
-        ui.flash = ''; ui.pending = null;
-        if (v.instant) { E.act(v.id); ui.verb = 'look'; } else ui.verb = v.id;
-        render();
-        return;
-      }
+      if (t.dataset.verb) { pickVerb(t.dataset.verb); return; }
       if (t.dataset.id) clickEntity(t.dataset.id);
     });
-    window.addEventListener('resize', fit);
+    document.addEventListener('keydown', (ev) => {
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (ev.key === 'Escape') { if (ui.map) ui.map = false; else { ui.pending = null; ui.flash = ''; } render(); }
+      else if (ev.key === 'm' || ev.key === 'M') { ui.map = !ui.map; ui.mapNote = ''; render(); }
+    });
+    window.addEventListener('resize', () => { fit(); render(); });
   }
 
-  // Desktop: scale the fixed 1280 x 800 stage to fit the window.
-  // Phone held upright: a real column layout, with only the scene scaled.
+  // Desktop: the fixed 1280 x 800 stage is scaled to fit the window, and the scene is drawn at 6x.
+  // Phone held upright: a real column layout, with the scene fitted to the screen width.
   function fit() {
     const fr = $('frame'), W = fr.clientWidth, H = fr.clientHeight;
     const st = $('stage');
     const touch = window.matchMedia('(pointer: coarse)').matches;
     const phone = W < 760 && H > W;
+    if (phone !== ui.phone && phone && ui.ptab === 'pack') ui.ptab = 'here';
     ui.phone = phone;
     document.body.classList.toggle('phone', phone);
     $('rotate').hidden = !(touch && !phone && H < 500);
     if (phone) {
       st.style.transform = ''; st.style.left = '0'; st.style.top = '0';
-      const wrap = $('scene-wrap'), k = wrap.clientWidth / 768;
-      $('scene').style.transform = 'scale(' + k + ')';
-      wrap.style.height = Math.round(288 * k) + 'px';
+      SCALE = $('scene-wrap').clientWidth / 192;
       return;
     }
-    $('scene').style.transform = '';
-    $('scene-wrap').style.height = '';
+    SCALE = 6;
     const s = Math.min(W / 1280, H / 800);
     st.style.transform = 'scale(' + s + ')';
     st.style.left = Math.max(0, (W - 1280 * s) / 2) + 'px';
@@ -274,6 +335,7 @@
 
   window.addEventListener('DOMContentLoaded', () => {
     if (!E.load()) E.newGame();
+    if (AU()) AU().skipCues(E.state().log);
     bind();
     fit();
     render();

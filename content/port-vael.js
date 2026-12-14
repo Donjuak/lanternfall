@@ -7,6 +7,9 @@ LF.MODULE = {
   id: 'port-vael',
   title: 'Port Vael',
   shard: 'The Salt Isles',
+  // The town map. Places sit on it by their own map field; marks are places not yet open.
+  map: { image: 'map-port-vael.png', w: 192, h: 108, marks: [
+    { id: 'gull-head', name: 'Gull Head', x: 173, y: 24, fog: true, text: 'The dark lighthouse, out in the fog. Not yet.' }] },
   start: { place: 'salt-market', t: 2 * 1440 + 18 * 60 + 30, weather: 'rain' },
   player: {
     name: 'You', approaches: { might: 1, grace: 1, wits: 2, heart: 0 }, harm: 0, fed: 240, carry: 20
@@ -15,14 +18,18 @@ LF.MODULE = {
   entities: [
     // ---------------- Places ----------------
     { id: 'salt-market', kind: 'place', name: 'The Salt Market', scene: 'scene-salt-market.png', outdoor: true, lamp: true,
+      map: { x: 96, y: 55 }, sound: { sea: 0.35, gulls: 0.5, murmur: 0.15, wind: 0.15 },
       glows: [{ x: 99, y: 33, r: 22 }],
       text: 'A cobbled square by the harbour, roofed with torn awnings. Rain drums on canvas, and everything smells of tar and cod.' },
     { id: 'quay', kind: 'place', name: 'The Quay', scene: 'scene-quay.png', outdoor: true,
+      map: { x: 101, y: 69 }, sound: { sea: 0.85, gulls: 1, wind: 0.25, creak: 0.7 },
       text: 'Wet stone and slack mooring lines. A brig rides at anchor beyond the harbour mouth, showing a single light.' },
     { id: 'drowned-anchor', kind: 'place', name: 'The Drowned Anchor', scene: 'scene-tavern.png', outdoor: false,
+      map: { x: 60, y: 46 }, sound: { murmur: 0.6, fire: 0.7, clinks: 1 },
       glows: [{ x: 29, y: 52, r: 40 }],
       text: 'Low beams, a roaring hearth and the hum of people who have nowhere better to be. Rain streams down the window.' },
     { id: 'cliff-path', kind: 'place', name: 'The Cliff Path', scene: 'scene-cliff.png', outdoor: true,
+      map: { x: 140, y: 47 }, sound: { sea: 0.55, wind: 0.85, gulls: 0.3 },
       text: 'A muddy path climbs through gorse along the cliffs. Far ahead, the lighthouse on Gull Head stands black against the sky.' },
 
     // ---------------- Paths ----------------
@@ -89,7 +96,7 @@ LF.MODULE = {
 
     // ---------------- The Drowned Anchor ----------------
     { id: 'teague', kind: 'npc', loc: 'drowned-anchor', name: 'Ma Teague', proper: true, portrait: 'portrait-teague.png', role: 'Keeper of the Drowned Anchor',
-      tags: ['person', 'warm', 'nosy'], hot: { x: 151, y: 31, w: 6, h: 14 },
+      tags: ['person', 'warm', 'nosy'], hot: { x: 147, y: 22, w: 16, h: 22 },
       text: 'Round, red-haired and missing nothing. She polishes the same tankard every time you look at her.',
       greet: ['“Sit, dry off, drink something. You look half drowned.”',
         '“Rum’s three silver. The fire’s free.”',

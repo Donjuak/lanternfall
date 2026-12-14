@@ -8,7 +8,7 @@
 <title>Lanternfall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=2">
+<link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
 <div id="frame">
@@ -21,16 +21,22 @@
     </div>
     <div class="top-c px"><span id="clock"></span><span id="weather" class="weather"></span></div>
     <div class="top-r">
-      <span class="px muted">HARM</span><span id="harm" class="pips"></span>
+      <span class="px muted harm-l">HARM</span><span id="harm" class="pips"></span>
       <span id="hunger" class="mini hungry px" hidden>hungry</span>
       <span class="coin"><span class="sp it" style="width:24px;height:24px;background-position:33.333% 0" aria-hidden="true"></span><span id="silver" class="px"></span></span>
-      <button id="new-game" class="btn px">New game</button>
+      <button id="map-btn" class="btn px" aria-pressed="false">Map</button>
+      <button id="sound-btn" class="btn px" aria-pressed="true">Sound</button>
+      <button id="new-game" class="btn px">New</button>
     </div>
   </header>
 
   <main class="body">
-    <div class="col-l">
-      <div id="scene-wrap"><div id="scene" class="scene"></div></div>
+    <div id="scene-wrap">
+      <div id="scene" class="scene"></div>
+      <div id="map" class="map" hidden></div>
+    </div>
+
+    <div class="strip">
       <section class="panel story">
         <div class="tabs" role="tablist">
           <button id="tab-story" class="tab px on" role="tab">Story</button>
@@ -39,33 +45,33 @@
         <div id="log" class="log" aria-live="polite"></div>
         <div id="prompt" class="prompt px"></div>
       </section>
-      <nav id="verbs" class="verbs" aria-label="Actions"></nav>
+
+      <div class="side">
+        <div class="ptabs" role="tablist">
+          <button class="ptab px tab-here" data-ptab="here" role="tab">Here</button>
+          <button class="ptab px" data-ptab="pack" role="tab">Pack</button>
+          <button class="ptab px" data-ptab="info" role="tab">Info</button>
+        </div>
+        <section class="panel here-panel" data-pane="here">
+          <div id="here" class="here"></div>
+        </section>
+        <section class="panel pack-panel" data-pane="pack">
+          <div id="pack" class="pack"></div>
+          <div id="pack-meta" class="pack-meta"></div>
+        </section>
+        <section id="inspector" class="panel inspector" data-pane="info"></section>
+      </div>
     </div>
 
-    <div class="col-r">
-      <div class="ptabs" role="tablist">
-        <button class="ptab px" data-ptab="here" role="tab">Here</button>
-        <button class="ptab px" data-ptab="pack" role="tab">Pack</button>
-        <button class="ptab px" data-ptab="info" role="tab">Info</button>
-      </div>
-      <section class="panel here-panel" data-pane="here">
-        <div class="panel-h px">Here</div>
-        <div id="here" class="here"></div>
-      </section>
-      <section class="panel pack-panel" data-pane="pack">
-        <div class="panel-h px">Pack</div>
-        <div id="pack" class="pack"></div>
-        <div id="pack-meta" class="pack-meta"></div>
-      </section>
-      <section id="inspector" class="panel inspector" data-pane="info"></section>
-    </div>
+    <nav id="verbs" class="verbs" aria-label="Actions"></nav>
   </main>
 </div>
 <div id="rotate" class="rotate px" hidden>Turn your phone upright to play.</div>
 </div>
-<script src="content/core.js?v=2"></script>
-<script src="content/port-vael.js?v=2"></script>
-<script src="js/engine.js?v=2"></script>
-<script src="js/ui.js?v=2"></script>
+<script src="content/core.js?v=3"></script>
+<script src="content/port-vael.js?v=3"></script>
+<script src="js/engine.js?v=3"></script>
+<script src="js/audio.js?v=3"></script>
+<script src="js/ui.js?v=3"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // Lanternfall core rules as data: tags, glyphs, reactions, verbs and shared templates.
 // A module never changes these. It only adds its own tags and entities.
 window.LF = window.LF || {};
-LF.VERSION = 2;
+LF.VERSION = 3;
 
 LF.CORE = {
   // Order matches assets/tags.png (9x9 glyphs, left to right).

@@ -16,7 +16,8 @@ python3 -m http.server 8642 --directory ~/Lanternfall
 
 Then open http://localhost:8642. The game saves itself in the browser after every action. **New game** starts over.
 
-**How to play:** pick a verb at the bottom, then a target, either in the scene, in the **Here** list or in your **Pack**.
+**How to play:** pick a verb at the bottom, then a target, either in the scene, in the **Here** list or in your **Pack**. The verb stays selected until you pick another.
+**Map** (or the M key) shows the town and lets you travel. **Sound** turns the ambience on or off.
 USE and THROW take two clicks: first the thing, then what to use it on or throw it at.
 
 ## Milestone 1: the world core
@@ -38,8 +39,9 @@ Port Vael in the Salt Isles: four places, three people, a cat, and about 30 thin
 | `content/port-vael.js` | The module: places, people, things and scene hotspots |
 | `js/engine.js` | The engine: state, tags, reactions, checks, verbs, clock, saving |
 | `js/ui.js` | Draws the state and turns clicks into actions |
+| `js/audio.js` | Ambient sound and effects, generated live with Web Audio |
 | `css/style.css` | The look |
 | `assets/` | Pixel art: scenes, portraits, item icons, verb icons, tag glyphs |
-| `tools/make_sprites.py` | Draws every sprite from code (`python3 tools/make_sprites.py assets`) |
+| `tools/make_sprites.py` | Draws every sprite from code (`python3 tools/make_sprites.py assets`), with `art_more.py` and `art_map.py` |
 
 Content is plain JavaScript data for now, so the game runs without a build step. The bible's YAML module format comes with the module generator in milestone 5.

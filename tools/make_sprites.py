@@ -233,6 +233,7 @@ sc.set(152, 47, (30, 24, 24))
 sc.rect(150, 45, 153, 45, (150, 150, 156))
 sc.save("scene-salt-market.png")
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "art_more.py")).read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "art_map.py")).read())
 
 # ---------- Item icons: 16x16 each, one sheet ----------
 items = {

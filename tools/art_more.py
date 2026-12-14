@@ -178,8 +178,21 @@ for sy in (18, 30):
         d.rect(bx, sy - 5, bx + 1, sy - 1, col)
         d.set(bx, sy - 6, col)
 # Ma Teague behind the counter
-figure(d, 152, 32, (224, 216, 194), (184, 88, 46), (218, 168, 132))
-d.rect(152, 36, 155, 44, (72, 104, 72)); d.rect(153, 37, 154, 44, (224, 216, 194))
+# A round, red-haired woman in a green dress and cream apron, leaning on the bar, a rag in one hand.
+SKN, SKN_D, HAIR, HAIR_D = (222, 170, 134), (186, 134, 104), (190, 84, 44), (150, 62, 34)
+DRESS, DRESS_D, APRON = (70, 104, 74), (52, 80, 58), (226, 216, 192)
+d.rect(149, 35, 160, 44, DRESS); d.rect(158, 35, 160, 44, DRESS_D)   # body and shoulders
+d.rect(152, 36, 157, 44, APRON); d.rect(152, 36, 157, 36, (200, 190, 168))
+d.rect(147, 41, 150, 43, DRESS); d.rect(159, 41, 162, 43, DRESS_D)   # arms down to the counter
+d.rect(146, 43, 148, 44, SKN); d.rect(161, 43, 163, 44, SKN_D)       # hands
+d.rect(163, 42, 166, 44, (214, 206, 188))                             # the polishing rag
+d.rect(153, 33, 156, 34, SKN_D)                                       # neck
+d.rect(151, 27, 158, 33, SKN); d.rect(157, 28, 158, 33, SKN_D)        # face
+d.set(153, 30, (40, 30, 30)); d.set(156, 30, (40, 30, 30))           # eyes
+d.rect(154, 32, 155, 32, (170, 96, 86))                               # mouth
+d.set(152, 31, (226, 140, 120)); d.set(157, 31, (210, 128, 110))     # cheeks
+d.rect(150, 25, 159, 27, HAIR); d.rect(150, 27, 150, 30, HAIR); d.rect(159, 27, 159, 30, HAIR_D)
+d.rect(152, 22, 157, 24, HAIR); d.rect(156, 22, 157, 24, HAIR_D)      # the bun
 # bar counter
 d.rect(122, 44, 191, 64, (104, 68, 42))
 d.rect(122, 44, 191, 46, (140, 98, 62))

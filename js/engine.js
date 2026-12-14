@@ -5,6 +5,8 @@
   const CORE = LF.CORE;
   const E = (LF.Engine = {});
   const SAVE_KEY = 'lanternfall-m1-save';
+  // Fields about how a thing is drawn, not its story: always taken fresh from the module.
+  const LAYOUT = ['hot', 'scene', 'portrait', 'map', 'sound', 'glows', 'role', 'music'];
   let S = null;
 
   // ---------- randomness (seeded, saved with the game) ----------
@@ -26,7 +28,8 @@
     };
     M.entities.forEach((e) => addEntity(clone(e)));
     const p = ent(S.place);
-    say('cmd', 'ARRIVE · ' + p.name.toUpperCase());
+    S.visited = {}; S.visited[S.place] = 1;
+    say('cmd', 'ARRIVE · ' + p.name.toUpperCase(), { cue: 'step' });
     say('text', 'You walked out of the fog an hour ago with a lantern, a cutlass and a letter that is not yours. ' + p.text);
     save();
   };
@@ -37,6 +40,12 @@
       const s = JSON.parse(raw);
       if (s.v !== 1) return false;
       S = s;
+      if (!S.visited) { S.visited = {}; S.visited[S.place] = 1; }
+      // A newer module may add fields (a map spot, a sound profile): give them to saved entities.
+      LF.MODULE.entities.forEach((m) => {
+        const e = S.entities[m.id];
+        if (e) Object.keys(m).forEach((k) => { if (!(k in e) || LAYOUT.indexOf(k) >= 0) e[k] = clone(m[k]); });
+      });
       return true;
     } catch (err) { return false; }
   };
@@ -214,6 +223,7 @@
   function ignite(e, quiet) {
     e.states.burning = e.burnTime || 20;
     delete e.states.wet;
+    say('sys', '', { cue: 'fire', silent: true });
     if (!quiet) say('text', cap(the(e)) + ' catches fire.');
     if (inPack(e)) {
       toGround(e);
@@ -256,7 +266,7 @@
       if (place && place.outdoor && S.weather === 'rain' && !e.covered && rand() < 0.22 * scale) {
         delete e.states.burning;
         e.states.wet = 1;
-        if (here) say('text', 'The rain beats out the flames on ' + the(e) + '.');
+        if (here) say('text', 'The rain beats out the flames on ' + the(e) + '.', { cue: 'hiss' });
         return;
       }
       all().filter((n) => n.id !== e.id && (n.loc === e.loc || n.loc === e.id || n.id === e.loc) && n.kind !== 'npc' && n.kind !== 'place' && n.kind !== 'scenery' && !n.far)
@@ -359,6 +369,7 @@
       return 2;
     }
     const got = intoPack(e);
+    say('sys', '', { cue: 'pick', silent: true });
     say('text', got.stack ? 'You pocket it. You now have ' + got.count + ' ' + got.name.toLowerCase() + '.' : 'You take ' + the(got) + '.');
     if (e.owner) event('Took ' + the(got) + ' belonging to ' + (owner ? owner.name : 'someone'), 1);
     return 1;
@@ -426,7 +437,7 @@
     }
     if (target && has(target, 'water')) {
       remove(a);
-      say('text', cap(the(a)) + ' splashes into the water and is gone.');
+      say('text', cap(the(a)) + ' splashes into the water and is gone.', { cue: 'splash' });
       return 1;
     }
     let hit = false;
@@ -447,7 +458,7 @@
     if (hit && has(a, 'heavy') && has(target, 'fragile')) { target.states.broken = 1; say('text', cap(the(target)) + ' breaks.'); }
     if (has(a, 'fragile')) {
       const wasLit = has(a, 'lit');
-      say('text', cap(the(a)) + ' shatters.');
+      say('text', cap(the(a)) + ' shatters.', { cue: 'glass' });
       const spot = groundSpot();
       if (a.breakInto) spawn(a.breakInto, S.place, { spot: spot });
       if (wasLit) {
@@ -482,8 +493,9 @@
     if (e.kind !== 'exit') { say('text', 'You step closer to ' + the(e) + '.'); return 0; }
     if (e.blocked) { say('text', e.blocked); return 0; }
     S.place = e.to;
+    S.visited[e.to] = 1;
     const p = ent(e.to);
-    return { mins: e.mins, after: () => { say('cmd', 'ARRIVE · ' + p.name.toUpperCase()); say('text', p.text); } };
+    return { mins: e.mins, after: () => { say('cmd', 'ARRIVE · ' + p.name.toUpperCase(), { cue: 'step' }); say('text', p.text); } };
   };
 
   V.wait = function () {
@@ -506,6 +518,40 @@
     advance(res || 0);
     if (after) after();
     if (a && a.kind !== 'place' && a.kind !== 'exit' && S.entities[a.id]) S.focus = a.id;
+    save();
+  };
+  // ---------- the map ----------
+  // A place is known once you have been there, or seen a path leading to it.
+  const exitsFrom = (pid) => all().filter((e) => e.kind === 'exit' && e.loc === pid && e.to && !e.blocked);
+  E.known = function () {
+    const k = Object.assign({}, S.visited);
+    Object.keys(S.visited).forEach((pid) => exitsFrom(pid).forEach((x) => { k[x.to] = k[x.to] || 2; }));
+    return k; // 1 = visited, 2 = seen from a path
+  };
+  E.route = function (to) {
+    const best = {}; best[S.place] = 0;
+    const queue = [S.place];
+    while (queue.length) {
+      queue.sort((a, b) => best[a] - best[b]);
+      const cur = queue.shift();
+      exitsFrom(cur).forEach((x) => {
+        const m = best[cur] + x.mins;
+        if (best[x.to] == null || m < best[x.to]) { best[x.to] = m; queue.push(x.to); }
+      });
+    }
+    return best[to] == null ? null : best[to];
+  };
+  E.travel = function (to) {
+    const mins = E.route(to);
+    if (mins == null || to === S.place) return;
+    if (E.tooDark()) { say('cmd', 'TRAVEL'); say('text', 'It is too dark to find the way. You need a light.'); save(); return; }
+    const p = ent(to);
+    say('cmd', 'TRAVEL · ' + p.name.toUpperCase() + ' · ' + mins + ' MIN', { cue: 'step' });
+    S.place = to;
+    S.visited[to] = 1;
+    advance(mins);
+    say('text', p.text);
+    S.focus = null;
     save();
   };
   E.setFocus = function (id) { S.focus = id; save(); };
