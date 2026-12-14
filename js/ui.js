@@ -1,0 +1,260 @@
+// Lanternfall UI: draws the engine's state and turns clicks into actions. No rules live here.
+(function () {
+  const LF = window.LF, CORE = LF.CORE, E = LF.Engine;
+  const SCALE = 4; // scene pixels to screen pixels
+  const ui = { verb: 'look', pending: null, tab: 'story', flash: '' };
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pos = (i, n) => (n < 2 ? 0 : (i / (n - 1)) * 100).toFixed(3) + '%';
+
+  // ---------- sprites ----------
+  function glyphOf(e) {
+    const list = E.shownTags(e).concat(e.tags);
+    for (const t of list) { const d = CORE.tags[t]; if (d && d.glyph) return d.glyph; }
+    return null;
+  }
+  function glyphHTML(g, px) {
+    const i = CORE.glyphs.indexOf(g);
+    if (i < 0) return '';
+    return '<span class="sp tg" style="width:' + px + 'px;height:' + px + 'px;background-position:' + pos(i, CORE.glyphs.length) + ' 0" aria-hidden="true"></span>';
+  }
+  function iconHTML(e, px) {
+    if (e.kind === 'exit') {
+      const i = CORE.verbIcons.indexOf('go');
+      return '<span class="gbox" style="width:' + px + 'px;height:' + px + 'px"><span class="sp vb" style="width:' + Math.round(px * 0.6) + 'px;height:' + Math.round(px * 0.6) + 'px;background-position:' + pos(i, CORE.verbIcons.length) + ' 0"></span></span>';
+    }
+    if (e.icon) {
+      const i = CORE.icons.indexOf(e.icon);
+      return '<span class="sp it" style="width:' + px + 'px;height:' + px + 'px;background-position:' + pos(i, CORE.icons.length) + ' 0" aria-hidden="true"></span>';
+    }
+    if (e.portrait) return '<img class="pt" src="assets/' + e.portrait + '" alt="" style="width:' + px + 'px;height:' + px + 'px">';
+    const g = glyphOf(e);
+    return '<span class="gbox" style="width:' + px + 'px;height:' + px + 'px">' + (g ? glyphHTML(g, Math.round(px * 0.56)) : '') + '</span>';
+  }
+  const STATE_CHIPS = { burning: 'burning', lit: 'lit', wet: 'wet', charred: 'charred', broken: 'broken', dozing: 'dozing', cut: 'cut' };
+  function stateChips(e) {
+    return Object.keys(e.states).filter((s) => STATE_CHIPS[s]).map((s) => '<span class="mini ' + s + '">' + STATE_CHIPS[s] + '</span>').join('');
+  }
+
+  // ---------- header ----------
+  function renderHeader() {
+    const S = E.state(), p = E.place();
+    $('place-name').textContent = p.name;
+    $('version').textContent = 'v' + LF.VERSION;
+    $('clock').textContent = E.clock() + ' · ' + E.partOfDay() + ' · Day ' + E.day();
+    $('weather').textContent = p.outdoor ? (S.weather === 'rain' ? 'Rain' : 'Clear') : 'Indoors';
+    let pips = '';
+    for (let i = 0; i < 5; i++) pips += '<span class="pip' + (i < S.player.harm ? ' hurt' : '') + '"></span>';
+    $('harm').innerHTML = pips;
+    $('hunger').hidden = S.player.fed > 0;
+    const silver = E.pack().find((e) => e.stack === 'silver');
+    $('silver').textContent = silver ? silver.count : 0;
+  }
+
+  // ---------- scene ----------
+  function rect(h) { return 'left:' + h.x * SCALE + 'px;top:' + h.y * SCALE + 'px;width:' + h.w * SCALE + 'px;height:' + h.h * SCALE + 'px'; }
+  function renderScene() {
+    const S = E.state(), p = E.place();
+    let html = '<img class="scene-img" src="assets/' + p.scene + '" alt="' + esc(p.name) + '" data-id="' + p.id + '">';
+    (p.glows || []).forEach((g) => {
+      const r = g.r * SCALE * 2;
+      html += '<div class="glow" style="left:' + (g.x * SCALE - r / 2) + 'px;top:' + (g.y * SCALE - r / 2) + 'px;width:' + r + 'px;height:' + r + 'px"></div>';
+    });
+    const ents = E.here();
+    // Painted things: clickable areas over the picture.
+    ents.filter((e) => e.hot).forEach((e) => {
+      const fx = e.states.burning != null ? '<span class="flames"></span>' : e.states.charred ? '<span class="char"></span>' : '';
+      const always = e.kind === 'exit' ? ' always' + (e.hot.x < 48 ? ' edge-l' : e.hot.x > 144 ? ' edge-r' : '') : '';
+      html += '<button class="hot' + (ui.pending === e.id ? ' pending' : '') + '" data-id="' + e.id + '" style="' + rect(e.hot) + '" aria-label="' + esc(e.name) + '">' + fx +
+        '<span class="lbl' + always + '">' + (e.kind === 'exit' ? '→ ' : '') + esc(e.name) + '</span></button>';
+    });
+    // Loose items: drawn as icons on the scene.
+    ents.filter((e) => e.kind === 'item' && e.spot).forEach((e) => {
+      const fx = e.states.burning != null ? '<span class="flames"></span>' : '';
+      html += '<button class="drop-item' + (ui.pending === e.id ? ' pending' : '') + '" data-id="' + e.id + '" style="left:' + e.spot.x * SCALE + 'px;top:' + e.spot.y * SCALE + 'px" aria-label="' + esc(e.name) + '">' +
+        iconHTML(e, 32) + fx + '<span class="lbl">' + esc(e.name) + '</span></button>';
+    });
+    if (p.outdoor && S.weather === 'rain') html += '<div class="rain"></div>';
+    const dark = E.darkness();
+    if (dark > 0) {
+      const lit = E.pack().some((e) => E.has(e, 'light'));
+      const bg = lit
+        ? 'radial-gradient(circle at 50% 78%, rgba(255,200,120,0.10) 0, rgba(8,10,30,' + (dark * 0.4) + ') 90px, rgba(8,10,30,' + dark + ') 260px)'
+        : 'rgba(8,10,30,' + dark + ')';
+      html += '<div class="night" style="background:' + bg + '"></div>';
+    }
+    $('scene').innerHTML = html;
+  }
+
+  // ---------- story log and chronicle ----------
+  const BAND = { full: 'Full success', cost: 'Success at a cost', fail: 'Failure' };
+  const APPROACH = { might: 'Might', grace: 'Grace', wits: 'Wits', heart: 'Heart' };
+  function renderLog() {
+    const S = E.state();
+    const story = ui.tab === 'story';
+    $('tab-story').classList.toggle('on', story);
+    $('tab-chronicle').classList.toggle('on', !story);
+    $('tab-story').setAttribute('aria-selected', story);
+    $('tab-chronicle').setAttribute('aria-selected', !story);
+    const box = $('log');
+    if (story) {
+      box.innerHTML = S.log.map((l) => {
+        if (l.k === 'cmd') return '<div class="l-cmd px">' + esc(l.text) + '</div>';
+        if (l.k === 'npc') return '<div class="l-npc"><span class="who px">' + esc(l.who) + '</span> ' + esc(l.text) + '</div>';
+        if (l.k === 'sys') return '<div class="l-sys">' + esc(l.text) + '</div>';
+        if (l.k === 'roll') {
+          const sign = l.mod >= 0 ? '+' : '−';
+          return '<div class="l-roll px"><span class="die">' + l.dice[0] + '</span><span class="die">' + l.dice[1] + '</span>' +
+            '<span>' + APPROACH[l.approach] + ' 2d6 ' + sign + Math.abs(l.mod) + ' = ' + l.total + '</span>' +
+            '<span class="band ' + l.band + '">' + BAND[l.band] + '</span>' + (l.text ? '<span class="why">' + esc(l.text) + '</span>' : '') + '</div>';
+        }
+        return '<div class="l-text">' + esc(l.text) + '</div>';
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    } else {
+      const ev = S.events.slice().reverse();
+      box.innerHTML = '<div class="l-sys">Everything the world will remember. In later milestones, people act on it.</div>' +
+        (ev.length ? ev.map((e) => '<div class="ev"><span class="px when">Day ' + e.day + ' ' + e.time + ' · ' + esc(e.place) + '</span>' +
+          '<span>' + esc(e.what) + '.</span><span class="seen">' + (e.seen.length ? 'Seen by ' + esc(e.seen.join(', ')) : 'Nobody saw') + '</span></div>').join('')
+          : '<div class="l-text">Nothing yet. You have only just arrived.</div>');
+      box.scrollTop = 0;
+    }
+  }
+
+  function renderPrompt() {
+    const v = CORE.verbs.find((x) => x.id === ui.verb);
+    let text;
+    if (ui.flash) text = ui.flash;
+    else if (ui.pending) text = '<b>' + v.label + ' · ' + esc(E.ent(ui.pending).name) + '</b> — ' + v.hint2;
+    else text = '<b>' + v.label + '</b> — ' + v.hint;
+    $('prompt').innerHTML = '&gt; ' + text + (ui.pending ? ' <button id="cancel" class="link">cancel</button>' : '');
+  }
+
+  function renderVerbs() {
+    $('verbs').innerHTML = CORE.verbs.map((v) => {
+      const i = CORE.verbIcons.indexOf(v.id);
+      return '<button class="verb' + (ui.verb === v.id ? ' on' : '') + '" data-verb="' + v.id + '" aria-pressed="' + (ui.verb === v.id) + '">' +
+        '<span class="sp vb" style="background-position:' + pos(i, CORE.verbIcons.length) + ' 0" aria-hidden="true"></span><span class="px">' + v.label + '</span></button>';
+    }).join('');
+  }
+
+  // ---------- right column ----------
+  function row(e, indent) {
+    const role = e.role ? '<span class="role">' + esc(e.role) + '</span>' : '';
+    return '<button class="row' + (indent ? ' indent' : '') + (ui.pending === e.id ? ' pending' : '') + (E.state().focus === e.id ? ' focus' : '') + '" data-id="' + e.id + '">' +
+      iconHTML(e, 28) + '<span class="nm">' + esc(e.name) + (e.count > 1 ? ' ×' + e.count : '') + role + '</span><span class="chips">' + stateChips(e) + '</span></button>';
+  }
+  function renderHere() {
+    const ents = E.here();
+    const people = ents.filter((e) => e.kind === 'npc');
+    const things = ents.filter((e) => e.kind === 'item' || e.kind === 'fixture' || e.kind === 'scenery');
+    const paths = ents.filter((e) => e.kind === 'exit');
+    let html = '';
+    const thingRows = (list) => list.map((e) => row(e) + (E.state().entities[e.id] && e.states.searched ? E.contents(e).map((c) => row(c, true)).join('') : '')).join('');
+    if (people.length) html += '<div class="grp px">PEOPLE</div>' + people.map((e) => row(e)).join('');
+    if (things.length) html += '<div class="grp px">THINGS</div>' + thingRows(things);
+    if (paths.length) html += '<div class="grp px">PATHS</div>' + paths.map((e) => row(e)).join('');
+    if (E.tooDark()) html = '<div class="l-sys" style="padding:8px 2px">It is too dark to see what is here. You need a light.</div>' + (paths.length ? '<div class="grp px">PATHS</div>' + paths.map((e) => row(e)).join('') : '');
+    $('here').innerHTML = html;
+  }
+
+  function renderPack() {
+    const S = E.state(), items = E.pack();
+    let html = '';
+    for (let i = 0; i < 16; i++) {
+      const e = items[i];
+      if (!e) { html += '<div class="slot empty"></div>'; continue; }
+      html += '<button class="slot' + (ui.pending === e.id ? ' pending' : '') + (S.focus === e.id ? ' focus' : '') + '" data-id="' + e.id + '" aria-label="' + esc(e.name) + '">' +
+        iconHTML(e, 32) + (e.count > 1 ? '<span class="count px">' + e.count + '</span>' : '') + (e.states.lit ? '<span class="lit-dot"></span>' : '') + (e.states.burning != null ? '<span class="flames"></span>' : '') + '</button>';
+    }
+    $('pack').innerHTML = html;
+    const a = S.player.approaches;
+    $('pack-meta').textContent = 'Might ' + a.might + ' · Grace ' + a.grace + ' · Wits ' + a.wits + ' · Heart ' + a.heart + ' · Weight ' + E.packWeight() + '/' + S.player.carry;
+  }
+
+  function renderInspector() {
+    const S = E.state();
+    const e = (S.focus && S.entities[S.focus]) || E.place();
+    const big = e.portrait ? '<img class="pt" src="assets/' + e.portrait + '" alt="Portrait of ' + esc(e.name) + '" style="width:96px;height:96px">' : e.kind === 'place' ? '' : iconHTML(e, 64);
+    const sub = e.role || (e.kind === 'place' ? LF.MODULE.shard + ' · ' + LF.MODULE.title : e.kind === 'item' ? (e.loc === 'pack' ? 'In your pack' : 'Here') + (e.weight != null ? ' · weight ' + e.weight : '') + (e.value ? ' · worth ' + e.value + ' silver' : '') : '');
+    const chips = E.shownTags(e).map((t) => {
+      const d = CORE.tags[t];
+      return '<span class="chip' + (d.family === 'state' ? ' st' : '') + '">' + (d.glyph ? glyphHTML(d.glyph, 18) : '') + esc(t) + '</span>';
+    }).join('');
+    const text = e.states.found && e.foundText ? e.foundText : e.text;
+    $('inspector').innerHTML = '<div class="ins-head">' + (big ? '<div class="ins-icon">' + big + '</div>' : '') +
+      '<div><div class="ins-name px">' + esc(e.name) + '</div><div class="ins-sub">' + esc(sub) + '</div></div></div>' +
+      (chips ? '<div class="ins-chips">' + chips + '</div>' : '') + '<p class="ins-text">' + esc(text || '') + '</p>';
+  }
+
+  function render() {
+    renderHeader(); renderScene(); renderLog(); renderPrompt(); renderVerbs(); renderHere(); renderPack(); renderInspector();
+  }
+
+  // ---------- input ----------
+  function clickEntity(id) {
+    const e = E.ent(id);
+    if (!e) return;
+    ui.flash = '';
+    const v = CORE.verbs.find((x) => x.id === ui.verb);
+    if (v.two) {
+      if (!ui.pending) {
+        if (e.kind === 'place') { ui.flash = 'Pick a thing first, then what to ' + (ui.verb === 'throw' ? 'throw it at' : 'use it on') + '.'; render(); return; }
+        if (ui.verb === 'throw' && e.loc !== 'pack') { ui.flash = 'You can only throw what is in your pack.'; render(); return; }
+        ui.pending = id;
+        if (e.kind !== 'exit') E.setFocus(id);
+        render();
+        return;
+      }
+      E.act(ui.verb, ui.pending, id);
+      ui.pending = null;
+      ui.verb = 'look';
+      render();
+      return;
+    }
+    E.act(ui.verb, id);
+    ui.verb = 'look';
+    render();
+  }
+
+  function bind() {
+    document.addEventListener('click', (ev) => {
+      const t = ev.target.closest('[data-id],[data-verb],#cancel,#tab-story,#tab-chronicle,#new-game');
+      if (!t) return;
+      if (t.id === 'cancel') { ui.pending = null; ui.flash = ''; render(); return; }
+      if (t.id === 'tab-story') { ui.tab = 'story'; renderLog(); return; }
+      if (t.id === 'tab-chronicle') { ui.tab = 'chronicle'; renderLog(); return; }
+      if (t.id === 'new-game') {
+        if (window.confirm('Start a new game? This one will be lost.')) { E.newGame(); ui.verb = 'look'; ui.pending = null; ui.tab = 'story'; render(); }
+        return;
+      }
+      if (t.dataset.verb) {
+        const v = CORE.verbs.find((x) => x.id === t.dataset.verb);
+        ui.flash = ''; ui.pending = null;
+        if (v.instant) { E.act(v.id); ui.verb = 'look'; } else ui.verb = v.id;
+        render();
+        return;
+      }
+      if (t.dataset.id) clickEntity(t.dataset.id);
+    });
+    window.addEventListener('resize', fit);
+  }
+
+  // Scale the fixed 1280 x 800 stage to fit any window.
+  function fit() {
+    const fr = $('frame'), W = fr.clientWidth, H = fr.clientHeight;
+    const s = Math.min(W / 1280, H / 800);
+    const st = $('stage');
+    st.style.transform = 'scale(' + s + ')';
+    st.style.left = Math.max(0, (W - 1280 * s) / 2) + 'px';
+    st.style.top = Math.max(0, (H - 800 * s) / 2) + 'px';
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    if (!E.load()) E.newGame();
+    bind();
+    fit();
+    render();
+  });
+  LF.UI = { render: render, ui: ui };
+})();

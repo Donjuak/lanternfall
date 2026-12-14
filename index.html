@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanternfall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="frame">
+<div id="stage">
+  <header class="top">
+    <div class="top-l">
+      <span class="brand px">LANTERNFALL</span><span id="version" class="px muted"></span>
+      <span class="sep"></span>
+      <span id="place-name" class="px place"></span>
+    </div>
+    <div class="top-c px"><span id="clock"></span><span id="weather" class="weather"></span></div>
+    <div class="top-r">
+      <span class="px muted">HARM</span><span id="harm" class="pips"></span>
+      <span id="hunger" class="mini hungry px" hidden>hungry</span>
+      <span class="coin"><span class="sp it" style="width:24px;height:24px;background-position:33.333% 0" aria-hidden="true"></span><span id="silver" class="px"></span></span>
+      <button id="new-game" class="btn px">New game</button>
+    </div>
+  </header>
+
+  <main class="body">
+    <div class="col-l">
+      <div id="scene" class="scene"></div>
+      <section class="panel story">
+        <div class="tabs" role="tablist">
+          <button id="tab-story" class="tab px on" role="tab">Story</button>
+          <button id="tab-chronicle" class="tab px" role="tab">Chronicle</button>
+        </div>
+        <div id="log" class="log" aria-live="polite"></div>
+        <div id="prompt" class="prompt px"></div>
+      </section>
+      <nav id="verbs" class="verbs" aria-label="Actions"></nav>
+    </div>
+
+    <div class="col-r">
+      <section class="panel here-panel">
+        <div class="panel-h px">Here</div>
+        <div id="here" class="here"></div>
+      </section>
+      <section class="panel">
+        <div class="panel-h px">Pack</div>
+        <div id="pack" class="pack"></div>
+        <div id="pack-meta" class="pack-meta"></div>
+      </section>
+      <section id="inspector" class="panel inspector"></section>
+    </div>
+  </main>
+</div>
+</div>
+<script src="content/core.js"></script>
+<script src="content/port-vael.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+.DS_Store
+tools/preview/
+__pycache__/
+# Copies of other projects that the app placed here; they live elsewhere.
+gambit-hand/
+insta-bot/
+shot-board/

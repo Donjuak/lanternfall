@@ -1,0 +1,43 @@
+# Lanternfall
+
+An exploration RPG engine of pixel art, text and tags, set in the Drift.
+The design lives in the foundation bible: https://claude.ai/artifact/TaKfHkdt311PkJnc1US2PG
+
+## Play
+
+Open `index.html` in a browser. It needs no install and no build step.
+To serve it locally instead, run:
+
+```bash
+python3 -m http.server 8642 --directory ~/Lanternfall
+```
+
+Then open http://localhost:8642. The game saves itself in the browser after every action. **New game** starts over.
+
+**How to play:** pick a verb at the bottom, then a target, either in the scene, in the **Here** list or in your **Pack**.
+USE and THROW take two clicks: first the thing, then what to use it on or throw it at.
+
+## Milestone 1: the world core
+
+Port Vael in the Salt Isles: four places, three people, a cat, and about 30 things, all built from tags.
+
+- **Places:** the Salt Market, the Quay, the Drowned Anchor tavern, the Cliff Path. Gull Head is the next chapter.
+- **Verbs:** look, talk, take, drop, use, search, throw, eat, go, wait.
+- **Tags and reactions:** fire meets flammable and things burn. Wet things must dry first, rain can beat out flames, and fire spreads to neighbours. Sharp things cut rope and break seals, and water douses fires.
+- **Checks:** 2d6 plus an approach, shown on screen. 10+ is a full success, 7 to 9 is a success at a cost, and 6 or less is a failure.
+- **Time and light:** every action costs minutes. Night falls at 20:00, and dark places need a lit lantern.
+- **Witnesses:** notable acts become Events, recorded with who saw them, on the Chronicle tab. From milestone 2, people react to them.
+
+## Files
+
+| Path | What it is |
+| --- | --- |
+| `content/core.js` | The rulebook as data: tags, glyphs, reactions, verbs, shared templates |
+| `content/port-vael.js` | The module: places, people, things and scene hotspots |
+| `js/engine.js` | The engine: state, tags, reactions, checks, verbs, clock, saving |
+| `js/ui.js` | Draws the state and turns clicks into actions |
+| `css/style.css` | The look |
+| `assets/` | Pixel art: scenes, portraits, item icons, verb icons, tag glyphs |
+| `tools/make_sprites.py` | Draws every sprite from code (`python3 tools/make_sprites.py assets`) |
+
+Content is plain JavaScript data for now, so the game runs without a build step. The bible's YAML module format comes with the module generator in milestone 5.
