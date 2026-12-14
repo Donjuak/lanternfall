@@ -5,7 +5,9 @@ The design lives in the foundation bible: https://claude.ai/artifact/TaKfHkdt311
 
 ## Play
 
-Open `index.html` in a browser. It needs no install and no build step.
+**Online, on a phone or computer:** https://donjuak.github.io/lanternfall/
+
+Or open `index.html` in a browser. It needs no install and no build step.
 To serve it locally instead, run:
 
 ```bash

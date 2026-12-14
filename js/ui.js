@@ -2,7 +2,7 @@
 (function () {
   const LF = window.LF, CORE = LF.CORE, E = LF.Engine;
   const SCALE = 4; // scene pixels to screen pixels
-  const ui = { verb: 'look', pending: null, tab: 'story', flash: '' };
+  const ui = { verb: 'look', pending: null, tab: 'story', flash: '', ptab: 'here', phone: false };
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pos = (i, n) => (n < 2 ? 0 : (i / (n - 1)) * 100).toFixed(3) + '%';
@@ -65,7 +65,7 @@
     ents.filter((e) => e.hot).forEach((e) => {
       const fx = e.states.burning != null ? '<span class="flames"></span>' : e.states.charred ? '<span class="char"></span>' : '';
       const always = e.kind === 'exit' ? ' always' + (e.hot.x < 48 ? ' edge-l' : e.hot.x > 144 ? ' edge-r' : '') : '';
-      html += '<button class="hot' + (ui.pending === e.id ? ' pending' : '') + '" data-id="' + e.id + '" style="' + rect(e.hot) + '" aria-label="' + esc(e.name) + '">' + fx +
+      html += '<button class="hot' + (ui.pending === e.id ? ' pending' : '') + (S.focus === e.id ? ' focus' : '') + '" data-id="' + e.id + '" style="' + rect(e.hot) + '" aria-label="' + esc(e.name) + '">' + fx +
         '<span class="lbl' + always + '">' + (e.kind === 'exit' ? '→ ' : '') + esc(e.name) + '</span></button>';
     });
     // Loose items: drawn as icons on the scene.
@@ -187,7 +187,13 @@
       (chips ? '<div class="ins-chips">' + chips + '</div>' : '') + '<p class="ins-text">' + esc(text || '') + '</p>';
   }
 
+  function renderPtabs() {
+    document.querySelectorAll('.ptab').forEach((b) => { const on = b.dataset.ptab === ui.ptab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    document.querySelectorAll('[data-pane]').forEach((p) => p.classList.toggle('shown', p.dataset.pane === ui.ptab));
+  }
+
   function render() {
+    renderPtabs();
     renderHeader(); renderScene(); renderLog(); renderPrompt(); renderVerbs(); renderHere(); renderPack(); renderInspector();
   }
 
@@ -219,8 +225,9 @@
 
   function bind() {
     document.addEventListener('click', (ev) => {
-      const t = ev.target.closest('[data-id],[data-verb],#cancel,#tab-story,#tab-chronicle,#new-game');
+      const t = ev.target.closest('[data-id],[data-verb],[data-ptab],#cancel,#tab-story,#tab-chronicle,#new-game');
       if (!t) return;
+      if (t.dataset.ptab) { ui.ptab = t.dataset.ptab; renderPtabs(); return; }
       if (t.id === 'cancel') { ui.pending = null; ui.flash = ''; render(); return; }
       if (t.id === 'tab-story') { ui.tab = 'story'; renderLog(); return; }
       if (t.id === 'tab-chronicle') { ui.tab = 'chronicle'; renderLog(); return; }
@@ -240,11 +247,26 @@
     window.addEventListener('resize', fit);
   }
 
-  // Scale the fixed 1280 x 800 stage to fit any window.
+  // Desktop: scale the fixed 1280 x 800 stage to fit the window.
+  // Phone held upright: a real column layout, with only the scene scaled.
   function fit() {
     const fr = $('frame'), W = fr.clientWidth, H = fr.clientHeight;
-    const s = Math.min(W / 1280, H / 800);
     const st = $('stage');
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    const phone = W < 760 && H > W;
+    ui.phone = phone;
+    document.body.classList.toggle('phone', phone);
+    $('rotate').hidden = !(touch && !phone && H < 500);
+    if (phone) {
+      st.style.transform = ''; st.style.left = '0'; st.style.top = '0';
+      const wrap = $('scene-wrap'), k = wrap.clientWidth / 768;
+      $('scene').style.transform = 'scale(' + k + ')';
+      wrap.style.height = Math.round(288 * k) + 'px';
+      return;
+    }
+    $('scene').style.transform = '';
+    $('scene-wrap').style.height = '';
+    const s = Math.min(W / 1280, H / 800);
     st.style.transform = 'scale(' + s + ')';
     st.style.left = Math.max(0, (W - 1280 * s) / 2) + 'px';
     st.style.top = Math.max(0, (H - 800 * s) / 2) + 'px';

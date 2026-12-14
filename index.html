@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#131417">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lanternfall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
 <div id="frame">
@@ -28,7 +30,7 @@
 
   <main class="body">
     <div class="col-l">
-      <div id="scene" class="scene"></div>
+      <div id="scene-wrap"><div id="scene" class="scene"></div></div>
       <section class="panel story">
         <div class="tabs" role="tablist">
           <button id="tab-story" class="tab px on" role="tab">Story</button>
@@ -41,23 +43,29 @@
     </div>
 
     <div class="col-r">
-      <section class="panel here-panel">
+      <div class="ptabs" role="tablist">
+        <button class="ptab px" data-ptab="here" role="tab">Here</button>
+        <button class="ptab px" data-ptab="pack" role="tab">Pack</button>
+        <button class="ptab px" data-ptab="info" role="tab">Info</button>
+      </div>
+      <section class="panel here-panel" data-pane="here">
         <div class="panel-h px">Here</div>
         <div id="here" class="here"></div>
       </section>
-      <section class="panel">
+      <section class="panel pack-panel" data-pane="pack">
         <div class="panel-h px">Pack</div>
         <div id="pack" class="pack"></div>
         <div id="pack-meta" class="pack-meta"></div>
       </section>
-      <section id="inspector" class="panel inspector"></section>
+      <section id="inspector" class="panel inspector" data-pane="info"></section>
     </div>
   </main>
 </div>
+<div id="rotate" class="rotate px" hidden>Turn your phone upright to play.</div>
 </div>
-<script src="content/core.js"></script>
-<script src="content/port-vael.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/ui.js"></script>
+<script src="content/core.js?v=2"></script>
+<script src="content/port-vael.js?v=2"></script>
+<script src="js/engine.js?v=2"></script>
+<script src="js/ui.js?v=2"></script>
 </body>
 </html>

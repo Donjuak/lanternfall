@@ -54,6 +54,7 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
 .hot:hover .lbl, .hot:focus-visible .lbl, .drop-item:hover .lbl, .lbl.always { opacity: 1; }
 .lbl.always { color: var(--amber-hi); top: 4px; }
 .lbl.edge-l { left: 2px; transform: none; }
+.lbl.always { pointer-events: auto; cursor: pointer; }
 .lbl.edge-r { left: auto; right: 2px; transform: none; }
 .drop-item { position: absolute; width: 32px; height: 32px; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .55)); }
 .drop-item:hover, .drop-item.pending { filter: drop-shadow(0 0 3px var(--amber)); }
@@ -137,3 +138,69 @@ button.slot:hover { border-color: #8a8f98; background: #25282d; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 5px; font-size: 14px; background: #30343b; border: 1px solid var(--line-2); border-radius: 4px; }
 .chip.st { border-color: #6a5a3a; }
 .ins-text { margin: 0; font-size: 15px; line-height: 1.4; color: #c9c2ae; }
+
+/* ---------- phone, held upright ---------- */
+.ptabs { display: none; }
+.rotate { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: var(--bg); color: var(--amber-hi); font-size: 18px; text-align: center; padding: 24px; }
+.rotate[hidden] { display: none; }
+button, .scene { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+body.phone { -webkit-user-select: none; user-select: none; }
+.phone #stage { position: absolute; inset: 0; width: auto; height: auto; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+
+/* header: two short lines */
+.phone .top { height: auto; padding: 6px 10px; gap: 8px; }
+.phone .brand, .phone .sep, .phone .top-r .muted, .phone .weather, .phone #version { display: none; }
+.phone .top-l { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; gap: 0; }
+.phone .place { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.phone .top-c { position: absolute; left: 10px; top: calc(env(safe-area-inset-top) + 27px); font-size: 12px; color: var(--muted); }
+.phone .top { min-height: 46px; align-items: flex-start; }
+.phone .top-r { gap: 8px; }
+.phone .pip { width: 8px; height: 8px; }
+.phone .btn { padding: 5px 8px; font-size: 12px; }
+
+/* one column: scene, story, panel tabs, verbs */
+.phone .body { flex-direction: column; padding: 8px; gap: 8px; }
+.phone .col-l, .phone .col-r { display: contents; }
+.phone #scene-wrap { order: 1; width: 100%; flex: none; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; }
+.phone .scene { transform-origin: 0 0; border: 0; border-radius: 0; }
+.phone .story { order: 2; flex: 1; min-height: 90px; }
+.phone .ptabs { order: 3; display: flex; gap: 6px; flex: none; }
+.phone [data-pane] { order: 4; display: none; flex: none; height: 27vh; min-height: 150px; max-height: 230px; overflow-y: auto; }
+.phone [data-pane].shown { display: flex; flex-direction: column; }
+.phone .verbs { order: 5; height: auto; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+
+.phone .ptab { flex: 1; padding: 7px 0; font-size: 13px; color: var(--muted); background: #24272c; border: 1px solid #3c4048; border-radius: 4px; }
+.phone .ptab.on { color: var(--amber-hi); border-color: var(--amber); background: var(--amber-bg); }
+.phone .panel-h { display: none; }
+
+/* story */
+.phone .tabs { padding: 4px 12px 0; }
+.phone .tab { font-size: 13px; }
+.phone .log { padding: 6px 12px 8px; gap: 4px; }
+.phone .l-text, .phone .l-npc { font-size: 15px; line-height: 1.35; }
+.phone .l-sys { font-size: 13px; }
+.phone .l-cmd { font-size: 11px; margin-top: 4px; }
+.phone .prompt { padding: 7px 12px; font-size: 12px; }
+
+/* verbs: two rows of big buttons */
+.phone .verb { height: 50px; gap: 4px; font-size: 11px; letter-spacing: .5px; }
+
+/* panels */
+.phone .here { padding: 4px 6px; }
+.phone .grp { padding: 6px 6px 2px; }
+.phone .row { padding: 5px 6px; min-height: 40px; }
+.phone .pack { padding: 8px; gap: 5px; }
+.phone .slot { height: 40px; }
+.phone .pack-meta { padding: 0 8px 8px; font-size: 12px; }
+.phone .inspector { min-height: 0; padding: 10px 12px; gap: 8px; }
+.phone .ins-icon .pt { width: 64px !important; height: 64px !important; }
+.phone .ins-name { font-size: 16px; }
+.phone .ins-text { font-size: 14px; }
+.phone .chip { font-size: 13px; }
+
+/* the scene is drawn at half size, so its labels and loose items grow to stay readable */
+.phone .lbl { font-size: 22px; top: -40px; padding: 3px 10px; }
+.phone .lbl.always { top: 6px; }
+.phone .hot.focus .lbl { opacity: 1; }
+.phone .drop-item { transform: scale(1.5); }

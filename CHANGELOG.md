@@ -1,5 +1,15 @@
 # Changelog
 
+## version_2 — 15 December 2026
+
+Playable on a phone, and online.
+
+- Phone layout for a phone held upright: the scene across the top, the story below it, Here, Pack and Info as tabs, and the verbs as two rows of big buttons.
+- Path labels in the scene can be tapped, and the label of the last thing you touched stays visible.
+- Held sideways, a phone shows a message asking you to turn it upright.
+- Fixed: on phones the game was drawn off-screen.
+- Published on GitHub Pages.
+
 ## version_1 — 14 December 2026
 
 Milestone 1: the world core.
