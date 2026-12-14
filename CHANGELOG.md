@@ -1,5 +1,21 @@
 # Changelog
 
+## version_5 — 15 December 2026
+
+Chapter one can be finished.
+
+- The way to Gull Head is open. Getting there, and getting in, is up to you, and there is more than one way to do it.
+- Journal tab, next to Story and Chronicle: your aims, which appear as you learn things and tick off as you do them. New and finished aims are also noted in the story.
+- The chapter has an ending, with a summary of your game. Afterwards you can keep exploring Port Vael or start again.
+- Harm now counts. Five harm is a defeat, never a death: you wake somewhere safe the next morning, with a lighter purse.
+- Senses: in the dark you can still smell and hear what is around you, and pick up things you can smell or hear.
+- Fog: grey and white things are hard to see in the fog until you search for them.
+- Locks and keys, climbing with a rope, and pouring oil from one thing into another.
+- The tag vocabulary is now 235 tags on 18 axes, and everything in Port Vael is described with them. Glass things are see-through, so you can see inside them without searching.
+- New pictures: three new scenes, two portraits, four item icons, and changes to some old scenes.
+- Lists of things you find now end with an "and", as they should.
+- Saves from version_4 carry on and pick up the new places, people and things.
+
 ## version_4 — 15 December 2026
 
 Conversations, and food that changes.

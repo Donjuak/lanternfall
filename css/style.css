@@ -16,7 +16,7 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
 
 /* sprites */
 .sp { image-rendering: pixelated; background-repeat: no-repeat; display: block; flex: none; }
-.it { background-image: url(../assets/items.png); background-size: 1600% 100%; }
+.it { background-image: url(../assets/items.png); background-size: 2000% 100%; }
 .vb { width: 24px; height: 24px; background-image: url(../assets/verbs.png); background-size: 1200% 100%; }
 .tg { width: 18px; height: 18px; background-image: url(../assets/tags.png); background-size: 2300% 100%; }
 .pt { image-rendering: pixelated; display: block; flex: none; border-radius: 2px; }
@@ -287,3 +287,25 @@ body.phone { -webkit-user-select: none; user-select: none; }
 .phone .talk-line { font-size: 17px; }
 .phone .reply { font-size: 15px; padding: 10px 12px; }
 .phone .talk-main { gap: 10px; }
+
+/* ---------- journal ---------- */
+.goal { display: flex; gap: 8px; padding: 3px 0; line-height: 1.35; }
+.goal .tick { width: 14px; flex: none; color: var(--amber-hi); }
+.goal.done { color: var(--muted); }
+.goal.done .tick { color: #7fae7a; }
+.goal-h { margin: 10px 0 2px; font-size: 12px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+
+/* ---------- chapter ending ---------- */
+.ending { position: absolute; inset: 0; z-index: 30; display: flex; padding: 14px 18px; background: radial-gradient(ellipse at 50% 30%, rgba(60, 46, 22, .92) 0, rgba(11, 12, 14, .97) 70%); animation: fade .6s ease-out; overflow-y: auto; }
+.ending[hidden] { display: none; }
+.end-card { max-width: 660px; margin: auto; text-align: center; line-height: 1.4; font-size: 15px; }
+.end-card p { margin: 0 0 7px; }
+.end-k { color: var(--muted); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+.end-t { margin: 2px 0 10px; font-size: 28px; font-weight: 600; color: var(--amber-hi); }
+.end-stats { display: flex; justify-content: center; gap: 18px; margin: 10px 0 6px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+.end-people { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin-bottom: 12px; }
+.end-people b { color: var(--text, #e8e2d6); font-weight: 500; }
+.end-next { font-style: italic; color: var(--muted); }
+.end-btns { display: flex; justify-content: center; gap: 12px; margin-top: 10px; }
+.phone .ending { position: fixed; z-index: 45; background: radial-gradient(ellipse at 50% 20%, #3c2e16 0, #0b0c0e 70%); padding: calc(env(safe-area-inset-top) + 20px) 18px 24px; }
+.phone .end-t { font-size: 24px; }

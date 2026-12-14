@@ -235,4 +235,17 @@ c.poly([(0, 66), (30, 60), (60, 58), (90, 54), (112, 50), (116, 52), (94, 58), (
 # signpost
 c.rect(62, 40, 63, 58, (84, 58, 38)); c.rect(56, 41, 72, 44, (120, 86, 54)); c.set(72, 42, (120, 86, 54))
 # loose rocks
+# the Guild's iron gate across the path to Gull Head, chained and padlocked
+IRON, IRON_D = (58, 56, 62), (36, 34, 40)
+c.rect(102, 36, 103, 54, IRON_D); c.rect(116, 34, 117, 52, IRON_D)          # posts
+c.rect(101, 35, 104, 36, IRON); c.rect(115, 33, 118, 34, IRON)
+for gx in range(105, 116, 2):
+    c.line(gx, 38 - (gx - 104) // 6, gx, 52 - (gx - 104) // 6, IRON)     # bars
+c.line(104, 39, 115, 37, IRON); c.line(104, 50, 115, 48, IRON)          # rails
+c.line(104, 44, 115, 42, (120, 112, 96))                                 # the chain
+c.rect(109, 43, 111, 46, (176, 150, 80)); c.set(110, 46, (120, 96, 50))  # brass padlock
+# rocks the gate-post is set into: a way round, for someone with a rope
+for rx, ry, rr in ((92, 40, 6), (86, 36, 5), (96, 34, 4)):
+    c.ell(rx, ry, rr, rr * 0.7, (82, 80, 78)); c.ell(rx - 1, ry - 1, rr * 0.6, rr * 0.4, (104, 100, 96))
 c.save("scene-cliff.png")
+lit_light(c, 162, 13, 30, beam_to=(60, 2), width=9).save("scene-cliff-lit.png")

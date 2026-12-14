@@ -67,7 +67,8 @@
     const sc = $('scene');
     sc.style.width = 192 * SCALE + 'px';
     sc.style.height = 72 * SCALE + 'px';
-    let html = '<img class="scene-img" src="assets/' + p.scene + '" alt="' + esc(p.name) + '" data-id="' + p.id + '">';
+    const pic = p.litScene && S.flags['light-lit'] ? p.litScene : p.scene;
+    let html = '<img class="scene-img" src="assets/' + pic + '" alt="' + esc(p.name) + '" data-id="' + p.id + '">';
     (p.glows || []).forEach((g) => {
       const r = g.r * SCALE * 2;
       html += '<div class="glow" style="left:' + (g.x * SCALE - r / 2) + 'px;top:' + (g.y * SCALE - r / 2) + 'px;width:' + r + 'px;height:' + r + 'px"></div>';
@@ -111,12 +112,13 @@
     if (ui.phone) k = (box.clientWidth - 24) / M.w;
     else k = Math.max(1, Math.min(Math.floor((box.clientWidth - 300) / M.w), Math.floor((box.clientHeight + 4) / M.h)));
     let pins = '';
+    const marks = (M.marks || []).filter((m) => !known[m.id]);
     places.forEach((p) => {
       const cls = p.id === S.place ? 'cur' : known[p.id] === 1 ? 'visited' : 'seen';
       pins += '<button class="pin ' + cls + '" data-travel="' + p.id + '" style="left:' + p.map.x * k + 'px;top:' + p.map.y * k + 'px" aria-label="' + esc(p.name) + '">' +
         '<span class="dot"></span><span class="pl px">' + esc(p.name.replace(/^The /, '')) + '</span></button>';
     });
-    (M.marks || []).forEach((m) => {
+    marks.forEach((m) => {
       pins += '<button class="pin fog" data-mark="' + m.id + '" style="left:' + m.x * k + 'px;top:' + m.y * k + 'px" aria-label="' + esc(m.name) + '">' +
         '<span class="dot">?</span><span class="pl px">' + esc(m.name) + '</span></button>';
     });
@@ -124,7 +126,7 @@
       if (p.id === S.place) return '<div class="leg cur"><span class="dot"></span><span>' + esc(p.name) + '</span><span class="mins">you are here</span></div>';
       const mins = E.route(p.id);
       return '<button class="leg" data-travel="' + p.id + '"><span class="dot ' + (known[p.id] === 1 ? 'visited' : 'seen') + '"></span><span>' + esc(p.name) + '</span><span class="mins">' + (mins == null ? 'no way' : mins + ' min') + '</span></button>';
-    }).join('') + (M.marks || []).map((m) => '<button class="leg fog" data-mark="' + m.id + '"><span class="dot">?</span><span>' + esc(m.name) + '</span><span class="mins">in the fog</span></button>').join('');
+    }).join('') + marks.map((m) => '<button class="leg fog" data-mark="' + m.id + '"><span class="dot">?</span><span>' + esc(m.name) + '</span><span class="mins">in the fog</span></button>').join('');
     box.innerHTML = '<div class="map-legend"><div class="map-title px">' + esc(LF.MODULE.title) + '</div><div class="map-sub">' + esc(LF.MODULE.shard) + '</div>' +
       '<div class="legs">' + rows + '</div><div class="map-note">' + esc(ui.mapNote || 'Pick a place to travel there. The walk takes time.') + '</div>' +
       '<button id="map-close" class="btn px">Close map</button></div>' +
@@ -171,11 +173,21 @@
   function renderLog() {
     const S = E.state();
     const story = ui.tab === 'story';
-    $('tab-story').classList.toggle('on', story);
-    $('tab-chronicle').classList.toggle('on', !story);
-    $('tab-story').setAttribute('aria-selected', story);
-    $('tab-chronicle').setAttribute('aria-selected', !story);
+    ['story', 'journal', 'chronicle'].forEach((t) => {
+      $('tab-' + t).classList.toggle('on', ui.tab === t);
+      $('tab-' + t).setAttribute('aria-selected', ui.tab === t);
+    });
     const box = $('log');
+    if (ui.tab === 'journal') {
+      const goals = E.goals();
+      const open = goals.filter((g) => !g.done), done = goals.filter((g) => g.done);
+      const li = (g) => '<div class="goal' + (g.done ? ' done' : '') + '"><span class="tick px">' + (g.done ? '✓' : '·') + '</span><span>' + esc(g.text) + '</span></div>';
+      box.innerHTML = '<div class="l-sys">What you mean to do. New aims appear as you learn more.</div>' +
+        (open.length ? open.map(li).join('') : '<div class="l-text">Nothing left undone, for now.</div>') +
+        (done.length ? '<div class="goal-h px">Done</div>' + done.map(li).join('') : '');
+      box.scrollTop = 0;
+      return;
+    }
     if (story) {
       box.innerHTML = S.log.filter((l) => !l.silent).map((l) => {
         if (l.k === 'cmd') return '<div class="l-cmd px">' + esc(l.text) + '</div>';
@@ -275,9 +287,24 @@
     document.querySelectorAll('[data-pane]').forEach((p) => p.classList.toggle('shown', p.dataset.pane === ui.ptab || (!ui.phone && p.dataset.pane === 'here')));
   }
 
+  // ---------- the end of a chapter ----------
+  function renderEnding() {
+    const box = $('ending'), D = E.ending();
+    box.hidden = !D || !!D.closed;
+    if (box.hidden) return;
+    const done = D.goals.filter((g) => g.done).length;
+    box.innerHTML = '<div class="end-card">' +
+      '<div class="end-k px">Chapter one · Port Vael</div><h2 class="end-t px">' + esc(D.title) + '</h2>' +
+      D.lines.map((l) => '<p>' + esc(l) + '</p>').join('') +
+      '<div class="end-stats px"><span>Day ' + D.day + ', ' + esc(D.time) + '</span><span>' + done + ' of ' + D.goals.length + ' aims</span><span>' + D.events + ' things remembered</span></div>' +
+      '<div class="end-people">' + D.people.map((n) => '<span><b>' + esc(n.name) + '</b> ' + esc(n.att) + '</span>').join('') + '</div>' +
+      '<p class="end-next">' + esc(D.next) + '</p>' +
+      '<div class="end-btns"><button id="end-stay" class="btn px">Keep exploring</button><button id="end-new" class="btn px">New game</button></div></div>';
+  }
+
   function render() {
     renderPtabs();
-    renderHeader(); renderScene(); renderMap(); renderTalk(); renderLog(); renderPrompt(); renderVerbs(); renderHere(); renderPack(); renderInspector();
+    renderHeader(); renderScene(); renderMap(); renderTalk(); renderEnding(); renderLog(); renderPrompt(); renderVerbs(); renderHere(); renderPack(); renderInspector();
     if (AU()) { AU().sync(); AU().cues(E.state().log); }
   }
 
@@ -321,7 +348,7 @@
 
   function bind() {
     document.addEventListener('click', (ev) => {
-      const t = ev.target.closest('[data-reply],[data-id],[data-verb],[data-ptab],[data-travel],[data-mark],#cancel,#tab-story,#tab-chronicle,#new-game,#map-btn,#map-close,#sound-btn');
+      const t = ev.target.closest('[data-reply],[data-id],[data-verb],[data-ptab],[data-travel],[data-mark],#cancel,#tab-story,#tab-journal,#tab-chronicle,#end-stay,#end-new,#new-game,#map-btn,#map-close,#sound-btn');
       if (!t) return;
       if (t.dataset.reply != null) { if (!t.disabled) { E.reply(+t.dataset.reply); render(); } return; }
       if (t.dataset.travel) { const to = t.dataset.travel; ui.map = false; ui.mapNote = ''; E.travel(to); render(); return; }
@@ -332,6 +359,12 @@
       if (t.id === 'cancel') { ui.pending = null; ui.flash = ''; render(); return; }
       if (t.id === 'tab-story') { ui.tab = 'story'; renderLog(); return; }
       if (t.id === 'tab-chronicle') { ui.tab = 'chronicle'; renderLog(); return; }
+      if (t.id === 'tab-journal') { ui.tab = 'journal'; renderLog(); return; }
+      if (t.id === 'end-stay') { E.dismissEnding(); render(); return; }
+      if (t.id === 'end-new') {
+        if (window.confirm('Start a new game? This one will be lost.')) { E.newGame(); ui.verb = 'look'; ui.pending = null; ui.tab = 'story'; ui.map = false; render(); }
+        return;
+      }
       if (t.id === 'new-game') {
         if (window.confirm('Start a new game? This one will be lost.')) { E.newGame(); ui.verb = 'look'; ui.pending = null; ui.tab = 'story'; ui.map = false; render(); }
         return;

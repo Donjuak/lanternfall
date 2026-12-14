@@ -89,6 +89,36 @@ class Canvas:
 
 INK = (26, 22, 28)
 
+def copy(cv):
+    n = Canvas(cv.w, cv.h)
+    n.p = [row[:] for row in cv.p]
+    return n
+
+def lit_light(cv, cx, cy, reach, beam_to=None, width=10, warm=(255, 226, 150)):
+    """A copy of a scene with a lighthouse lamp burning at (cx, cy), and a beam toward beam_to."""
+    n = copy(cv)
+    for y in range(cv.h):
+        for x in range(cv.w):
+            d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
+            if d < reach:
+                n.blend(x, y, warm, 0.55 * (1 - d / reach) ** 1.6)
+    if beam_to:
+        bx, by = beam_to
+        L = ((bx - cx) ** 2 + (by - cy) ** 2) ** 0.5
+        ux, uy = (bx - cx) / L, (by - cy) / L
+        for y in range(cv.h):
+            for x in range(cv.w):
+                vx, vy = x - cx, y - cy
+                along = vx * ux + vy * uy
+                if along <= 0 or along > L:
+                    continue
+                across = abs(vx * uy - vy * ux)
+                half = 1 + width * along / L
+                if across < half:
+                    n.blend(x, y, warm, 0.35 * (1 - across / half) * (1 - along / L * 0.7))
+    n.rect(cx - 1, cy - 1, cx + 1, cy + 1, (255, 246, 210))
+    return n
+
 # ---------- Portrait: Orsa, 48x48 ----------
 fig = Canvas(48, 48)
 OIL, OIL_D, OIL_L = (182, 146, 62), (132, 100, 42), (214, 182, 96)
@@ -232,8 +262,10 @@ sc.rect(151, 46, 152, 48, (196, 150, 118))
 sc.set(152, 47, (30, 24, 24))
 sc.rect(150, 45, 153, 45, (150, 150, 156))
 sc.save("scene-salt-market.png")
+lit_light(sc, 24, 16, 26, beam_to=(120, 4), width=8).save("scene-salt-market-lit.png")
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "art_more.py")).read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "art_map.py")).read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "art_gullhead.py")).read())
 
 # ---------- Item icons: 16x16 each, one sheet ----------
 items = {
@@ -490,6 +522,78 @@ items = {
         "....oooooooo....",
         "................",
         "................",
+        "................",
+    ]),
+    "keys": ({"o": INK, "r": (150, 146, 140), "k": (196, 160, 80), "d": (130, 100, 50)}, [
+        "................",
+        "......ooooo.....",
+        ".....orrrrro....",
+        "....orr...rro...",
+        "....or.....ro...",
+        "....orr...rro...",
+        ".....orrrrro....",
+        "......okook.....",
+        "......okkokk....",
+        "......okkokk....",
+        "......okkokdo...",
+        "......okkookko..",
+        "......okkoodko..",
+        "......okdo..o...",
+        "......ooo.......",
+        "................",
+    ]),
+    "oil-jar": ({"o": INK, "g": (176, 206, 214), "a": (196, 140, 50), "A": (232, 182, 80), "c": (120, 84, 50), "h": (240, 248, 250)}, [
+        "................",
+        ".....oooooo.....",
+        ".....occcco.....",
+        ".....oooooo.....",
+        "......ogho......",
+        ".....oggggo.....",
+        "....ogggghgo....",
+        "....ohAAAAgo....",
+        "....ogAAAAgo....",
+        "....ogaAAAgo....",
+        "....ogaaAAgo....",
+        "....ogaaaago....",
+        "....ogaaaago....",
+        ".....oggggo.....",
+        "......oooo......",
+        "................",
+    ]),
+    "tinderbox": ({"o": INK, "t": (150, 150, 160), "T": (190, 192, 200), "d": (100, 100, 110), "f": (60, 58, 56), "s": (255, 210, 90)}, [
+        "................",
+        "................",
+        "..........s.....",
+        "...........s....",
+        "........of.s....",
+        ".......offo.....",
+        "......offo......",
+        "..oooooooooooo..",
+        "..oTTTTTTTTTTo..",
+        "..otttttttttto..",
+        "..otttttttttto..",
+        "..otttdddttto...",
+        "..otttttttttto..",
+        "..oddddddddddo..",
+        "..oooooooooooo..",
+        "................",
+    ]),
+    "scrap": ({"o": INK, "g": (128, 130, 138), "G": (160, 162, 170), "d": (96, 98, 106), "b": (206, 170, 90), "B": (150, 116, 50)}, [
+        "................",
+        "................",
+        "...oo...........",
+        "..oGGo..oo......",
+        "..oGGGooGGo.....",
+        "...oGGGGGGGo....",
+        "...ogGGGGGGGo...",
+        "..oggGGobboGGo..",
+        "..ogggGobBoGgo..",
+        "..ogggggooGggo..",
+        "...oggggggggdo..",
+        "....ogggggddo...",
+        "....oggdgdoo....",
+        ".....ood.oo.....",
+        ".......o........",
         "................",
     ]),
 }

@@ -23,9 +23,10 @@ TALK to a person opens a conversation: pick a reply, or press its number.
 
 ## Milestone 1: the world core
 
-Port Vael in the Salt Isles: four places, three people, a cat, and about 30 things, all built from tags.
+Port Vael in the Salt Isles: chapter one, with seven places, five people, a cat, and about 45 things, all built from tags.
 
-- **Places:** the Salt Market, the Quay, the Drowned Anchor tavern, the Cliff Path. Gull Head is the next chapter.
+- **Places:** the Salt Market, the Quay, the Drowned Anchor tavern, the Cliff Path, and Gull Head Light.
+- **Journal and ending:** aims appear as you learn things. The chapter ends when you finish its last aim.
 - **Verbs:** look, talk, take, drop, use, search, throw, eat, go, wait.
 - **Tags and reactions:** fire meets flammable and things burn. Wet things must dry first, rain can beat out flames, and fire spreads to neighbours. Sharp things cut rope and break seals, and water douses fires.
 - **Checks:** 2d6 plus an approach, shown on screen. 10+ is a full success, 7 to 9 is a success at a cost, and 6 or less is a failure.
@@ -44,6 +45,6 @@ Port Vael in the Salt Isles: four places, three people, a cat, and about 30 thin
 | `js/audio.js` | Ambient sound and effects, generated live with Web Audio |
 | `css/style.css` | The look |
 | `assets/` | Pixel art: scenes, portraits, item icons, verb icons, tag glyphs |
-| `tools/make_sprites.py` | Draws every sprite from code (`python3 tools/make_sprites.py assets`), with `art_more.py` and `art_map.py` |
+| `tools/make_sprites.py` | Draws every sprite from code (`python3 tools/make_sprites.py assets`), with `art_more.py`, `art_map.py` and `art_gullhead.py` |
 
 Content is plain JavaScript data for now, so the game runs without a build step. The bible's YAML module format comes with the module generator in milestone 5.

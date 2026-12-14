@@ -25,9 +25,10 @@
     S = {
       v: 2, rng: seed || (Date.now() & 0x7fffffff), t: M.start.t, weather: M.start.weather, place: M.start.place,
       player: clone(M.player), entities: {}, order: [], log: [], events: [], next: 1, focus: null, talk: {}, alarmed: {},
-      att: {}, topics: {}, flags: {}, said: {}, met: {}, stock: {}, conv: null
+      att: {}, topics: {}, flags: {}, said: {}, met: {}, stock: {}, conv: null, content: LF.VERSION
     };
     S.player.sick = 0;
+    S.player.harm = S.player.harm || 0;
     M.entities.forEach((e) => addEntity(clone(e)));
     all().filter((e) => e.kind === 'npc').forEach((n) => { S.att[n.id] = n.attitude || 0; });
     (M.startTopics || []).forEach((t) => { S.topics[t] = 1; });
@@ -35,6 +36,7 @@
     S.visited = {}; S.visited[S.place] = 1;
     say('cmd', 'ARRIVE · ' + p.name.toUpperCase(), { cue: 'step' });
     say('text', 'You walked out of the fog an hour ago with a lantern, a cutlass and a letter that is not yours. ' + p.text);
+    noteGoals();
     save();
   };
   E.load = function () {
@@ -53,11 +55,33 @@
         if (cod) { cod.name = 'Raw cod'; cod.states.raw = 1; }
       }
       if (!S.visited) { S.visited = {}; S.visited[S.place] = 1; }
+      // A newer module may add whole entities (marked since: N): add those the save has never had.
+      const had = S.content || 4;
+      LF.MODULE.entities.forEach((m) => {
+        // An entity the save already has can carry an upgrade: fields to set or drop, tags to add.
+        const U = m.upgrade, e = S.entities[m.id];
+        if (U && U.since > had && e) {
+          Object.keys(U.set || {}).forEach((k) => { e[k] = clone(U.set[k]); });
+          (U.drop || []).forEach((k) => { delete e[k]; });
+          (U.tags || []).forEach((t) => { if (e.tags.indexOf(t) < 0) e.tags.push(t); });
+        }
+        if ((m.since || 0) > had && !S.entities[m.id]) {
+          addEntity(clone(m));
+          if (m.kind === 'npc') S.att[m.id] = m.attitude || 0;
+        }
+      });
+      S.content = LF.VERSION;
+      S.player.harm = S.player.harm || 0;
       // A newer module may add fields (a map spot, a sound profile): give them to saved entities.
       LF.MODULE.entities.forEach((m) => {
         const e = S.entities[m.id];
-        if (e) Object.keys(m).forEach((k) => { if (!(k in e) || LAYOUT.indexOf(k) >= 0) e[k] = clone(m[k]); });
-        if (e && e.kind !== 'item') (m.tags || []).forEach((t) => { if (e.tags.indexOf(t) < 0) e.tags.push(t); });
+        if (e) Object.keys(m).forEach((k) => { if (k !== 'upgrade' && k !== 'since' && (!(k in e) || LAYOUT.indexOf(k) >= 0 && !(e.kept && e.kept[k]))) e[k] = clone(m[k]); });
+        // Descriptive tags are safe to add to a saved thing; tags that play can change are only added to fixed things.
+        const DESCRIBE = ['material', 'form', 'size', 'position', 'quantity', 'colour', 'sight', 'sense', 'texture', 'domain', 'trait', 'skill'];
+        if (e) (m.tags || []).forEach((t) => {
+          const d = CORE.tags[t];
+          if (e.tags.indexOf(t) < 0 && (e.kind !== 'item' || d && DESCRIBE.indexOf(d.family) >= 0)) e.tags.push(t);
+        });
       });
       return true;
     } catch (err) { return false; }
@@ -84,6 +108,9 @@
     if (S.focus === e.id) S.focus = null;
   }
   const ent = (id) => S.entities[id];
+  const list = (a) => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '';
+  // Some things read differently once the Light burns (or, for a lamp, once it is lit itself).
+  const textOf = (e) => e.litText && (e.states.lit || S.flags['light-lit']) ? e.litText : e.text;
   const all = () => S.order.map(ent).filter(Boolean);
   E.ent = ent;
 
@@ -120,11 +147,14 @@
     return null;
   }
   const inPack = (e) => e.loc === 'pack';
-  const isOpen = (c) => c && has(c, 'container') && c.states.searched;
+  const isOpen = (c) => c && has(c, 'container') && (c.states.searched || has(c, 'transparent'));
+  // Fog hides grey and white things lying about until someone searches.
+  const fogHides = (e) => { const p = ent(e.loc); return !!(p && p.fog && e.kind === 'item' && (has(e, 'grey') || has(e, 'white')) && !e.states.found); };
   function visible(e) {
     if (!e || has(e, 'hidden')) return false;
     if (e.kind === 'place') return e.id === S.place;
-    if (e.loc === 'pack' || e.loc === S.place) return true;
+    if (e.loc === 'pack') return true;
+    if (e.loc === S.place) return !fogHides(e);
     const c = ent(e.loc);
     return !!c && isOpen(c) && visible(c);
   }
@@ -338,11 +368,12 @@
 
   V.look = function (e) {
     if (e.kind === 'place') {
-      say('text', e.text + (e.outdoor && S.weather === 'rain' ? ' The rain keeps coming.' : ''));
+      say('text', e.text + (e.outdoor && S.weather === 'rain' ? ' The rain keeps coming.' : '') + senses());
+      (e.learns || []).forEach(learn);
       return 1;
     }
     if (E.tooDark() && !inPack(e)) { say('text', 'It is too dark to make anything out. You need a light.'); return 1; }
-    let text = e.states.found && e.foundText ? e.foundText : e.text;
+    let text = e.states.found && e.foundText ? e.foundText : textOf(e);
     const notes = [];
     if (has(e, 'burning')) notes.push('It is on fire.');
     else if (e.states.lit) notes.push('It is lit.');
@@ -352,7 +383,7 @@
     if (e.states.dozing) notes.push('He is dozing.');
     if (isOpen(e)) {
       const inside = E.contents(e);
-      notes.push(inside.length ? 'Inside: ' + inside.map(the).join(', ') + '.' : 'There is nothing inside.');
+      notes.push(inside.length ? 'Inside: ' + list(inside.map(the)) + '.' : 'There is nothing inside.');
     }
     say('text', [text].concat(notes).join(' '));
     (e.learns || []).forEach(learn);
@@ -379,7 +410,8 @@
     if (inPack(e)) { say('text', 'You already have it.'); return 0; }
     if (e.kind === 'npc') { say('text', has(e, 'person') ? cap(the(e)) + ' is not something you can pick up.' : 'Smudge flows out of your hands like smoke.'); return 1; }
     if (e.kind !== 'item') { say('text', 'That stays where it is.'); return 0; }
-    if (E.tooDark()) { say('text', 'You grope in the dark and find nothing.'); return 1; }
+    if (E.tooDark() && !has(e, 'smelly') && !has(e, 'loud')) { say('text', 'You grope in the dark and find nothing.'); return 1; }
+    if (E.tooDark()) say('text', has(e, 'smelly') ? 'You find it in the dark by its smell.' : 'You find it in the dark by its sound.');
     if (has(e, 'burning')) { say('text', 'It is on fire. You think better of it.'); return 0; }
     if (packWeight() + (e.weight || 0) > S.player.carry) { say('text', 'Your pack is too heavy. Drop something first.'); return 0; }
     const owner = e.owner && ent(e.owner);
@@ -415,6 +447,10 @@
     if (b.kind === 'place' || b.kind === 'exit') { say('text', 'Nothing happens.'); return 0; }
     if (E.tooDark() && !inPack(b)) { say('text', 'Too dark to see what you are doing.'); return 1; }
     if (a.far || b.far) { say('text', 'It is too far below to reach.'); return 0; }
+    const lk = unlock(a, b) || unlock(b, a);
+    if (lk != null) return lk;
+    const fl = pour(a, b);
+    if (fl != null) return fl;
     const tm = byHeat(a, b) || byHeat(b, a);
     if (tm != null) return tm;
     const r = react(a, b) || react(b, a);
@@ -437,17 +473,19 @@
   V.search = function (e) {
     if (E.tooDark()) { say('text', 'You search blindly in the dark and find only mud.'); return 10; }
     if (e.kind === 'place') {
-      const hidden = all().filter((h) => h.loc === S.place && h.states.hidden);
-      const band = check('wits', 0, 'Wits, to search ' + e.name);
+      const hidden = all().filter((h) => h.loc === S.place && (h.states.hidden || fogHides(h)));
+      const shiny = hidden.some((h) => has(h, 'shiny'));
+      const band = check('wits', shiny ? 1 : 0, 'Wits, to search ' + e.name + (shiny ? ' (something glints: +1)' : ''));
       if (band === 'fail' || !hidden.length) { say('text', hidden.length ? 'You poke about, but you find nothing.' : 'You search thoroughly. Nothing is hidden here.'); return 15; }
       hidden.forEach((h) => { delete h.states.hidden; h.states.found = 1; });
+      if (E.place().fog && hidden.some((h) => has(h, 'grey') || has(h, 'white'))) say('sys', 'Grey and white things are hard to see in fog.');
       say('text', 'You find ' + hidden.map(the).join(' and ') + '.' + (band === 'cost' ? ' It takes you a long while.' : ''));
       return band === 'cost' ? 30 : 15;
     }
     if (has(e, 'container') || e.states.found) {
       e.states.searched = 1;
       const inside = E.contents(e);
-      say('text', inside.length ? 'In ' + the(e) + ' you find ' + inside.map(the).join(', ') + '.' : 'You search ' + the(e) + '. Nothing.');
+      say('text', inside.length ? 'In ' + the(e) + ' you find ' + list(inside.map(the)) + '.' : 'You search ' + the(e) + '. Nothing.');
       if (e.owner && inside.length) { const o = ent(e.owner); if (o && o.loc === S.place) say('sys', o.name + ' is watching you rummage.'); }
       return 5;
     }
@@ -524,10 +562,21 @@
   V.go = function (e) {
     if (e.kind !== 'exit') { say('text', 'You step closer to ' + the(e) + '.'); return 0; }
     if (e.blocked) { say('text', e.blocked); return 0; }
+    const lock = e.lockedBy && ent(e.lockedBy);
+    if (lock && lock.states.locked) { say('text', cap(the(lock)) + ' is locked.' + (e.lockText ? ' ' + e.lockText : '')); return 1; }
+    if (e.climb) {
+      const C = e.climb;
+      if (C.needs && !E.pack().some((it) => C.needs.every((t) => has(it, t)))) { say('text', C.without); return 1; }
+      if (E.tooDark()) { say('text', 'Not in the dark. You would break your neck.'); return 1; }
+      const band = check(C.approach, 0, C.label);
+      if (band === 'fail') { say('text', C.fail); return hurt(1, C.hurtText) ? 0 : C.failMins || 20; }
+      say('text', band === 'full' ? C.full : C.cost);
+      if (band === 'cost' && hurt(1, C.hurtText)) return 0;
+    }
     S.place = e.to;
     S.visited[e.to] = 1;
     const p = ent(e.to);
-    return { mins: e.mins, after: () => { say('cmd', 'ARRIVE · ' + p.name.toUpperCase(), { cue: 'step' }); say('text', p.text); } };
+    return { mins: e.mins, after: () => { say('cmd', 'ARRIVE · ' + p.name.toUpperCase(), { cue: 'step' }); say('text', textOf(p)); arrived(p); } };
   };
 
   V.wait = function () {
@@ -551,11 +600,14 @@
     advance(res || 0);
     if (after) after();
     if (a && a.kind !== 'place' && a.kind !== 'exit' && S.entities[a.id]) S.focus = a.id;
+    if (verb === 'look' && a && a.sets) S.flags[a.sets] = 1;
+    checkEnd();
     save();
   };
   // ---------- the map ----------
   // A place is known once you have been there, or seen a path leading to it.
-  const exitsFrom = (pid) => all().filter((e) => e.kind === 'exit' && e.loc === pid && e.to && !e.blocked);
+  const exitsFrom = (pid) => all().filter((e) => e.kind === 'exit' && e.loc === pid && e.to && !e.blocked && !e.climb &&
+    !(e.lockedBy && ent(e.lockedBy) && ent(e.lockedBy).states.locked));
   E.known = function () {
     const k = Object.assign({}, S.visited);
     Object.keys(S.visited).forEach((pid) => exitsFrom(pid).forEach((x) => { k[x.to] = k[x.to] || 2; }));
@@ -584,10 +636,134 @@
     S.place = to;
     S.visited[to] = 1;
     advance(mins);
-    say('text', p.text);
+    say('text', textOf(p));
+    arrived(p);
     S.focus = null;
+    checkEnd();
     save();
   };
+  // ---------- senses: what you notice without seeing ----------
+  function senses() {
+    const near = all().filter((e) => e.loc === S.place && e.kind !== 'place' && e.kind !== 'exit' && !e.states.hidden);
+    const smell = near.filter((e) => has(e, 'smelly')).map(the);
+    const sound = near.filter((e) => has(e, 'loud')).map(the);
+    if (E.tooDark()) {
+      if (!smell.length && !sound.length) return ' It is too dark to see. You hear only the wind.';
+      return ' It is too dark to see, but ' + [smell.length ? 'you smell ' + list(smell) : '', sound.length ? 'you hear ' + list(sound) : ''].filter(Boolean).join(', and ') + '.';
+    }
+    const shiny = near.filter((e) => has(e, 'shiny') && e.kind === 'item' && visible(e));
+    return shiny.length ? ' ' + cap(list(shiny.map(the))) + ' catches the light.' : '';
+  }
+
+  // ---------- locks ----------
+  // A locked thing names what opens it: unlockWith is an item id, or a tag such as key.
+  function unlock(keyItem, lock) {
+    if (!lock.states.locked || !lock.unlockWith) return null;
+    const fits = keyItem.id === lock.unlockWith || keyItem.id.replace(/-\d+$/, '') === lock.unlockWith;
+    if (!fits) { if (has(keyItem, 'key')) { say('text', cap(the(keyItem)) + ' does not fit.'); return 2; } return null; }
+    delete lock.states.locked; lock.states.unlocked = 1;
+    say('text', lock.unlockText || 'The lock turns. ' + cap(the(lock)) + ' is open.', { cue: 'pick' });
+    return 3;
+  }
+
+  // ---------- fuel ----------
+  // A tank (a lamp, a lantern) holds oil; empty means dry. Anything with fuel that is not empty fills it.
+  function pour(src, tank) {
+    if (!tank.tank || src.id === tank.id) return null;
+    if (!has(src, 'fuel')) return null;
+    if (!tank.states.empty) { if (has(src, 'fire')) return null; say('text', cap(the(tank)) + ' is already full of oil.'); return 1; }
+    if (src.states.empty) { say('text', cap(the(src)) + ' is empty too.'); return 1; }
+    delete tank.states.empty; tank.states.full = 1;
+    src.states.empty = 1; delete src.states.full;
+    let msg = 'You pour the oil from ' + the(src) + ' into ' + the(tank) + '.';
+    if (src.states.lit) { delete src.states.lit; msg += ' Its flame gutters and dies.'; }
+    if (src.emptyName) { src.fullName = src.fullName || src.name; src.name = src.emptyName; }
+    if (src.emptyText) { src.fullText = src.fullText || src.text; src.text = src.emptyText; }
+    if (tank.fullName) tank.name = tank.fullName;
+    if (tank.fullText) tank.text = tank.fullText;
+    say('text', msg);
+    return 3;
+  }
+
+  // ---------- harm and defeat ----------
+  // Five boxes of harm. Filling them all is a defeat with a cost, never death.
+  function hurt(n, why) {
+    S.player.harm = Math.min(5, (S.player.harm || 0) + n);
+    say('sys', (why ? why + ' ' : '') + 'Harm ' + S.player.harm + ' of 5.');
+    if (S.player.harm >= 5) { defeat(); return true; }
+    return false;
+  }
+  function defeat() {
+    const D = LF.MODULE.defeat;
+    S.conv = null;
+    say('sys', 'Everything goes dark.');
+    const lost = Math.floor(E.silver() / 2);
+    if (lost) pay(lost);
+    S.place = D.place; S.visited[D.place] = 1;
+    // You come round the next morning, at least a few hours later.
+    let wake = Math.floor(S.t / 1440) * 1440 + (D.wakeAt || 7 * 60);
+    while (wake < S.t + 240) wake += 1440;
+    S.t = wake;
+    S.player.harm = 2;
+    S.player.fed = Math.max(S.player.fed, 120);
+    say('cmd', 'WAKE · ' + ent(D.place).name.toUpperCase());
+    say('text', D.text + (lost ? ' Your purse is ' + lost + ' silver lighter.' : ''));
+    S.events.push({ day: E.day(), time: E.clock(), place: ent(D.place).name, what: D.event, weight: 1, seen: [] });
+  }
+  E.harm = () => S.player.harm || 0;
+
+  // ---------- arriving, goals and the end ----------
+  function arrived(p) {
+    if (p.sets) S.flags[p.sets] = 1;
+    (p.learns || []).forEach(learn);
+  }
+  function cond(c) {
+    if (!c) return true;
+    if (c.flag && [].concat(c.flag).some((f) => !S.flags[f])) return false;
+    if (c.noflag && [].concat(c.noflag).some((f) => S.flags[f])) return false;
+    if (c.visited && !S.visited[c.visited]) return false;
+    if (c.knows && !S.topics[c.knows]) return false;
+    if (c.lit && !(ent(c.lit) && ent(c.lit).states.lit)) return false;
+    if (c.filled && !(ent(c.filled) && !ent(c.filled).states.empty)) return false;
+    if (c.unlocked && !(ent(c.unlocked) && !ent(c.unlocked).states.locked)) return false;
+    if (c.any && !c.any.some(cond)) return false;
+    return true;
+  }
+  E.goals = function () {
+    return (LF.MODULE.goals || []).filter((g) => cond(g.show) || cond(g.done)).map((g) => ({ id: g.id, text: g.text, done: cond(g.done) }));
+  };
+  // New and finished goals are written into the story as they happen.
+  function noteGoals() {
+    S.goals = S.goals || {};
+    E.goals().forEach((g) => {
+      const was = S.goals[g.id];
+      if (!was) say('sys', (g.done ? 'Journal, done: ' : 'Journal: ') + g.text);
+      else if (g.done && was !== 2) say('sys', 'Journal, done: ' + g.text, { cue: 'pick' });
+      S.goals[g.id] = g.done ? 2 : 1;
+    });
+  }
+  function checkEnd() {
+    noteGoals();
+    const F = LF.MODULE.finale;
+    if (!F || S.ended || !cond(F.when)) return;
+    S.ended = { day: E.day(), time: E.clock(), t: S.t };
+    if (F.flag) S.flags[F.flag] = 1;
+    S.conv = null;
+    (F.lights || []).forEach((id) => { const pl = ent(id); if (pl) pl.lamp = true; });
+    // A good deed, seen from every window in town: recorded, but no one thinks less of you for it.
+    S.events.push({ day: E.day(), time: E.clock(), place: E.place().name, what: F.event, weight: 3, seen: [F.seenBy || 'everyone'] });
+    say('sys', '', { cue: 'fire', silent: true });
+    say('cmd', F.title.toUpperCase());
+    F.lines.forEach((l) => { if (cond(l.if)) say('text', l.text); });
+  }
+  E.ending = () => S.ended ? Object.assign({}, S.ended, {
+    title: LF.MODULE.finale.title, lines: LF.MODULE.finale.lines.filter((l) => cond(l.if)).map((l) => l.text),
+    events: S.events.length, witnessed: S.events.filter((ev) => ev.seen.length).length, goals: E.goals(),
+    people: all().filter((n) => n.kind === 'npc' && has(n, 'person')).map((n) => ({ name: n.name, att: E.attitudeName(n.id) })),
+    next: LF.MODULE.finale.next
+  }) : null;
+  E.dismissEnding = function () { if (S.ended) S.ended.closed = true; save(); };
+
   // ---------- transformations: cooking and the like ----------
   // An item opts in with becomes: { cook: { full, cost, fail } } naming the templates it turns into.
   function canTransform(item, tid) {
@@ -663,16 +839,25 @@
     if (c.knows && !S.topics[c.knows]) return false;
     if (c.has && !packHas(c.has)) return false;
     if (c.lacks && packHas(c.lacks)) return false;
-    if (c.flag && !S.flags[c.flag]) return false;
-    if (c.noflag && S.flags[c.noflag]) return false;
+    if (c.flag && [].concat(c.flag).some((f) => !S.flags[f])) return false;
+    if (c.noflag && [].concat(c.noflag).some((f) => S.flags[f])) return false;
+    if (c.harm != null && (S.player.harm || 0) < c.harm) return false;
     if (c.night != null && E.isNight() !== c.night) return false;
+    if (c.visited && !S.visited[c.visited]) return false;
+    if (c.lit && !(ent(c.lit) && ent(c.lit).states.lit)) return false;
+    if (c.unlit && ent(c.unlit) && ent(c.unlit).states.lit) return false;
+    if (c.filled && !(ent(c.filled) && !ent(c.filled).states.empty)) return false;
+    if (c.empty && !(ent(c.empty) && ent(c.empty).states.empty)) return false;
+    if (c.locked && !(ent(c.locked) && ent(c.locked).states.locked)) return false;
+    if (c.here && !(ent(c.here) && ent(c.here).loc === S.place)) return false;
+    if (c.any && !c.any.some((x) => ok(npc, x))) return false;
     return true;
   }
   function apply(npc, d) {
     if (!d) return;
     if (d.att) bump(npc, d.att);
     (d.learn || []).forEach(learn);
-    if (d.flag) S.flags[d.flag] = 1;
+    if (d.flag) [].concat(d.flag).forEach((f) => { S.flags[f] = 1; });
     if (d.take) {
       const it = E.pack().find((e) => isA(e, d.take));
       if (it) { say('text', 'You hand over ' + the(it) + '.'); remove(it); }
@@ -680,6 +865,16 @@
     if (d.give) { const it = intoPack(spawn(d.give, 'pack')); say('text', npc.name + ' gives you ' + the(it) + '.', { cue: 'pick' }); }
     if (d.silver > 0) { earn(d.silver); say('text', npc.name + ' gives you ' + d.silver + ' silver.'); }
     if (d.event) event(d.event, d.weight || 1);
+    if (d.hand) { const it = ent(d.hand); if (it && !inPack(it)) { delete it.owner; intoPack(it); say('text', npc.name + ' hands you ' + the(it) + '.', { cue: 'pick' }); } }
+    if (d.unblock) { const x = ent(d.unblock); if (x) delete x.blocked; }
+    // Fields changed by the story are kept: a newer module's layout must not undo them on load.
+    const keep = (x, keys) => { x.kept = x.kept || {}; keys.forEach((k) => { x.kept[k] = 1; }); };
+    if (d.set) Object.keys(d.set).forEach((id) => { const x = ent(id); if (x) { Object.assign(x, clone(d.set[id])); keep(x, Object.keys(d.set[id])); } });
+    if (d.move) { const m = ent(d.move.id); if (m) { m.loc = d.move.to; if (d.move.hot) { m.hot = d.move.hot; keep(m, ['hot']); } } }
+    if (d.unlock) { const g = ent(d.unlock); if (g) { delete g.states.locked; g.states.unlocked = 1; } }
+    if (d.feed) { S.player.fed = Math.max(S.player.fed, 0) + d.feed; }
+    if (d.heal) { S.player.harm = Math.max(0, S.player.harm - d.heal); say('sys', 'Harm ' + S.player.harm + ' of 5.'); }
+    if (d.end) S.conv = null;
   }
   function nodeOf(npc, id) { const D = dialogueOf(npc); return D && D.nodes[id]; }
   function enter(npc, id) {
@@ -701,6 +896,7 @@
     S.conv.line = line;
     say('npc', line, { who: npc.name });
     apply(npc, n.do);
+    if (n.do && n.do.end) checkEnd();
   }
   function openTalk(npc) {
     const D = dialogueOf(npc);
@@ -796,6 +992,7 @@
       S.conv = null;
     }
     advance(mins);
+    checkEnd();
     save();
   };
   E.endTalk = function () { S.conv = null; save(); };
