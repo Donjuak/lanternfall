@@ -10,6 +10,7 @@ LF.MODULE = {
   // The town map. Places sit on it by their own map field; marks are places not yet open.
   map: { image: 'map-port-vael.png', w: 192, h: 108, marks: [
     { id: 'gull-head', name: 'Gull Head', x: 173, y: 24, fog: true, text: 'The dark lighthouse, out in the fog. Not yet.' }] },
+  startTopics: ['gull-head'],
   start: { place: 'salt-market', t: 2 * 1440 + 18 * 60 + 30, weather: 'rain' },
   player: {
     name: 'You', approaches: { might: 1, grace: 1, wits: 2, heart: 0 }, harm: 0, fed: 240, carry: 20
@@ -45,6 +46,7 @@ LF.MODULE = {
     // ---------------- The Salt Market ----------------
     { id: 'orsa', kind: 'npc', loc: 'salt-market', name: 'Orsa', proper: true, portrait: 'portrait-orsa.png', role: 'Fishmonger',
       tags: ['person', 'wary', 'sailor', 'one-eyed'], hot: { x: 148, y: 44, w: 7, h: 10 },
+      sells: [{ id: 'cod', price: 2 }, { tpl: 'raw-cod', price: 2, stock: 3 }],
       text: 'Fifty winters on the docks, by the look of her. A leather eyepatch, a braid the colour of sea fog, and a gutting knife that never stops moving.',
       greet: ['“Buying, or hiding from the harbour watch? Either way, stand out of my light.”',
         '“Cod is two silver. Questions cost extra.”',
@@ -62,8 +64,9 @@ LF.MODULE = {
     { id: 'market-gullhead', kind: 'scenery', loc: 'salt-market', name: 'Gull Head Light', proper: true, tags: ['structure', 'old'],
       hot: { x: 19, y: 10, w: 10, h: 26 },
       text: 'The lighthouse on Gull Head, out across the water. It should be burning. It has been dark for nine nights.' },
-    { id: 'cod', kind: 'item', loc: 'stall', name: 'Salt cod', icon: 'fish', tags: ['food', 'sea'], weight: 1, value: 2, owner: 'orsa',
-      text: 'Yesterday’s catch. Orsa’s mark is cut into the tail.' },
+    { id: 'cod', kind: 'item', loc: 'stall', name: 'Raw cod', icon: 'fish', tags: ['food', 'sea'], states: { raw: 1 }, weight: 1, value: 2, owner: 'orsa',
+      becomes: { cook: { full: 'cod-cooked', cost: 'cod-burnt', fail: 'cod-ruined' } },
+      text: 'This morning’s catch, cold and glassy-eyed. Orsa’s mark is cut into the tail. You could eat it raw, but cooked would sit better.' },
     { id: 'cobble', kind: 'fixture', loc: 'salt-market', name: 'Loose cobblestone', tags: ['stone', 'container'], states: { hidden: 1 }, hot: { x: 56, y: 63, w: 10, h: 6 },
       text: 'One cobble sits proud of the others. Someone lifts it often.', foundText: 'A loose cobblestone. Underneath, a hollow.' },
     { id: 'stash-silver', kind: 'item', loc: 'cobble', name: 'Silver', icon: 'silver', tags: ['valuable', 'metal'], count: 3, weight: 0, value: 1,
@@ -96,15 +99,16 @@ LF.MODULE = {
 
     // ---------------- The Drowned Anchor ----------------
     { id: 'teague', kind: 'npc', loc: 'drowned-anchor', name: 'Ma Teague', proper: true, portrait: 'portrait-teague.png', role: 'Keeper of the Drowned Anchor',
-      tags: ['person', 'warm', 'nosy'], hot: { x: 147, y: 22, w: 16, h: 22 },
+      tags: ['person', 'warm', 'nosy', 'cook'], hot: { x: 147, y: 22, w: 16, h: 22 },
+      sells: [{ tpl: 'fish-stew', price: 2, stock: 4 }, { id: 'rum', price: 3 }, { tpl: 'ale', price: 1, stock: 6 }],
       text: 'Round, red-haired and missing nothing. She polishes the same tankard every time you look at her.',
       greet: ['“Sit, dry off, drink something. You look half drowned.”',
         '“Rum’s three silver. The fire’s free.”',
         '“Strangers walk out of that fog more often lately. You’re the third this month.”'],
       alarm: '“Not in my house! Water, now!”', saw: 'Ma Teague stops polishing.' },
-    { id: 'hearth', kind: 'fixture', loc: 'drowned-anchor', name: 'Hearth', tags: ['structure', 'stone', 'fire', 'light'], hot: { x: 8, y: 22, w: 43, h: 43 },
+    { id: 'hearth', kind: 'fixture', loc: 'drowned-anchor', name: 'Hearth', tags: ['structure', 'stone', 'fire', 'light', 'heat'], hot: { x: 8, y: 22, w: 43, h: 43 },
       text: 'A great stone hearth with a fire you could roast a sheep in.' },
-    { id: 'notice-board', kind: 'fixture', loc: 'drowned-anchor', name: 'Notice board', tags: ['document', 'wood'], hot: { x: 62, y: 12, w: 27, h: 19 },
+    { id: 'notice-board', kind: 'fixture', loc: 'drowned-anchor', name: 'Notice board', tags: ['document', 'wood'], learns: ['gull-head', 'guild'], hot: { x: 62, y: 12, w: 27, h: 19 },
       text: 'Notices pinned on cork: WANTED, A KEEPER FOR GULL HEAD LIGHT, APPLY TO THE HARBOUR GUILD. Another: LOST AT SEA, THE MERROW, ALL HANDS. A third has been torn away, leaving only a red wax anchor.' },
     { id: 'bar', kind: 'fixture', loc: 'drowned-anchor', name: 'Bar counter', tags: ['structure', 'wood'], hot: { x: 122, y: 44, w: 70, h: 21 },
       text: 'Dark oak, sticky with a century of spilled rum.' },
@@ -138,7 +142,7 @@ LF.MODULE = {
     { id: 'lantern', kind: 'item', loc: 'pack', name: 'Storm lantern', icon: 'lantern', tags: ['tool', 'brass', 'glass', 'wick'], states: { lit: 1 }, weight: 2, value: 9,
       breakInto: 'glass', text: 'Brass and thick glass. It burns whale oil, and it was in your hand when you walked out of the fog.' },
     { id: 'letter', kind: 'item', loc: 'pack', name: 'Sealed letter', icon: 'letter', tags: ['document', 'paper', 'sealed'], weight: 0, value: 0,
-      cutInto: { tpl: 'letter-open', count: 1 },
+      cutInto: { tpl: 'letter-open', count: 1 }, learns: ['brannick', 'gull-head'],
       text: 'Addressed to Keeper Brannick, Gull Head Light. The red wax bears the Harbour Guild’s anchor.' },
     { id: 'silver', kind: 'item', loc: 'pack', name: 'Silver', icon: 'silver', tags: ['valuable', 'metal'], count: 14, weight: 0, value: 1, stack: 'silver',
       text: 'Vael marks, clipped at the edges. Enough for a bed, a bribe or a bad decision.' },
@@ -147,9 +151,25 @@ LF.MODULE = {
   ],
 
   templates: {
+    'raw-cod': { name: 'Raw cod', kind: 'item', icon: 'fish', tags: ['food', 'sea'], states: { raw: 1 }, weight: 1, value: 2,
+      becomes: { cook: { full: 'cod-cooked', cost: 'cod-burnt', fail: 'cod-ruined' } },
+      text: 'A cold, whole cod. You could eat it raw, but cooked would sit better.' },
+    'cod-cooked': { name: 'Cooked cod', kind: 'item', icon: 'fish-cooked', tags: ['food', 'sea'], states: { cooked: 1 }, weight: 1, value: 3, fed: 540,
+      text: 'Golden, flaking and steaming. It smells like the best thing you have ever eaten.' },
+    'cod-burnt': { name: 'Burnt cod', kind: 'item', icon: 'fish-burnt', tags: ['food', 'sea'], states: { burnt: 1 }, weight: 1, value: 1, fed: 300,
+      text: 'Black on one side, cooked on the other. Still food.' },
+    'cod-ruined': { name: 'Charred cod', kind: 'item', icon: 'fish-burnt', tags: ['food'], states: { burnt: 1 }, weight: 1, value: 0, fed: 120,
+      text: 'A blackened lump that used to be a fish. Hungry enough, you might still eat it.' },
+    'fish-stew': { name: 'Bowl of fish stew', kind: 'item', icon: 'stew', tags: ['food'], states: { cooked: 1 }, weight: 1, value: 2, fed: 600,
+      text: 'Ma Teague’s stew: cod, potato and something green, thick enough to stand a spoon in.' },
+    ale: { name: 'Tankard of ale', kind: 'item', icon: 'tankard', tags: ['drink', 'metal'], weight: 1, value: 1, fed: 120,
+      text: 'Brown Vael ale, flat and honest.' },
+    'silver-coins': { name: 'Silver', kind: 'item', icon: 'silver', tags: ['valuable', 'metal'], count: 1, weight: 0, value: 1, stack: 'silver',
+      text: 'Guild-stamped silver pennies.' },
     'rope-short': { name: 'Short rope', kind: 'item', icon: 'rope', tags: ['tool', 'hemp', 'tar'], weight: 1, value: 1, cutInto: null,
       text: 'Fifteen feet of tarred rope with a fresh-cut end.' },
     'letter-open': { name: 'Opened letter', kind: 'item', icon: 'letter', tags: ['document', 'paper'], weight: 0, value: 0,
+      learns: ['brannick', 'hesketh', 'guild'],
       text: '“Brannick. The Guild will pay for no more oil after the ninth. Let the light go out, and speak of this to no one. H.”' }
   }
 };

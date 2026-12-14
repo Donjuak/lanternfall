@@ -8,7 +8,7 @@
 <title>Lanternfall</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <div id="frame">
@@ -22,8 +22,8 @@
     <div class="top-c px"><span id="clock"></span><span id="weather" class="weather"></span></div>
     <div class="top-r">
       <span class="px muted harm-l">HARM</span><span id="harm" class="pips"></span>
-      <span id="hunger" class="mini hungry px" hidden>hungry</span>
-      <span class="coin"><span class="sp it" style="width:24px;height:24px;background-position:33.333% 0" aria-hidden="true"></span><span id="silver" class="px"></span></span>
+      <span id="hunger" class="mini hungry px" hidden>hungry</span><span id="sick" class="mini sick px" hidden>queasy</span>
+      <span class="coin"><span class="sp it" style="width:24px;height:24px;background-position:26.667% 0" aria-hidden="true"></span><span id="silver" class="px"></span></span>
       <button id="map-btn" class="btn px" aria-pressed="false">Map</button>
       <button id="sound-btn" class="btn px" aria-pressed="true">Sound</button>
       <button id="new-game" class="btn px">New</button>
@@ -34,6 +34,7 @@
     <div id="scene-wrap">
       <div id="scene" class="scene"></div>
       <div id="map" class="map" hidden></div>
+      <div id="talk" class="talk" hidden></div>
     </div>
 
     <div class="strip">
@@ -68,10 +69,11 @@
 </div>
 <div id="rotate" class="rotate px" hidden>Turn your phone upright to play.</div>
 </div>
-<script src="content/core.js?v=3"></script>
-<script src="content/port-vael.js?v=3"></script>
-<script src="js/engine.js?v=3"></script>
-<script src="js/audio.js?v=3"></script>
-<script src="js/ui.js?v=3"></script>
+<script src="content/core.js?v=4"></script>
+<script src="content/port-vael.js?v=4"></script>
+<script src="content/port-vael-talk.js?v=4"></script>
+<script src="js/engine.js?v=4"></script>
+<script src="js/audio.js?v=4"></script>
+<script src="js/ui.js?v=4"></script>
 </body>
 </html>

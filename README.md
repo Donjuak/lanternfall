@@ -19,6 +19,7 @@ Then open http://localhost:8642. The game saves itself in the browser after ever
 **How to play:** pick a verb at the bottom, then a target, either in the scene, in the **Here** list or in your **Pack**. The verb stays selected until you pick another.
 **Map** (or the M key) shows the town and lets you travel. **Sound** turns the ambience on or off.
 USE and THROW take two clicks: first the thing, then what to use it on or throw it at.
+TALK to a person opens a conversation: pick a reply, or press its number.
 
 ## Milestone 1: the world core
 
@@ -37,6 +38,7 @@ Port Vael in the Salt Isles: four places, three people, a cat, and about 30 thin
 | --- | --- |
 | `content/core.js` | The rulebook as data: tags, glyphs, reactions, verbs, shared templates |
 | `content/port-vael.js` | The module: places, people, things and scene hotspots |
+| `content/port-vael-talk.js` | The module's conversations and topics (spoilers: don't read it if you want to play) |
 | `js/engine.js` | The engine: state, tags, reactions, checks, verbs, clock, saving |
 | `js/ui.js` | Draws the state and turns clicks into actions |
 | `js/audio.js` | Ambient sound and effects, generated live with Web Audio |

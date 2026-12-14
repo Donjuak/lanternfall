@@ -16,7 +16,7 @@ button:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
 
 /* sprites */
 .sp { image-rendering: pixelated; background-repeat: no-repeat; display: block; flex: none; }
-.it { background-image: url(../assets/items.png); background-size: 1300% 100%; }
+.it { background-image: url(../assets/items.png); background-size: 1600% 100%; }
 .vb { width: 24px; height: 24px; background-image: url(../assets/verbs.png); background-size: 1200% 100%; }
 .tg { width: 18px; height: 18px; background-image: url(../assets/tags.png); background-size: 2300% 100%; }
 .pt { image-rendering: pixelated; display: block; flex: none; border-radius: 2px; }
@@ -243,3 +243,47 @@ body.phone { -webkit-user-select: none; user-select: none; }
 .phone .pin .pl { font-size: 11px; top: 22px; }
 .phone .pin .dot { width: 12px; height: 12px; }
 .phone .pips { display: none; }
+
+/* ---------- conversation window, shown in the scene's frame ---------- */
+.talk { position: absolute; inset: 0; z-index: 15; display: flex; gap: 28px; padding: 22px 36px; background: linear-gradient(90deg, rgba(11, 12, 14, .97) 0, rgba(11, 12, 14, .93) 100%); animation: fade .2s ease-out; }
+.talk[hidden] { display: none; }
+.talk-who { width: 200px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px; }
+.talk-who .pt { width: 192px; height: 192px; border: 1px solid var(--line-2); border-radius: 4px; }
+.talk-id { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.phone .talk-id { align-items: flex-start; gap: 2px; }
+.talk-name { font-size: 20px; color: var(--amber-hi); margin-top: 8px; }
+.talk-role { font-size: 14px; color: var(--muted); text-align: center; }
+.talk-att { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 6px; font-size: 13px; color: #c9c2ae; }
+.att-pips { display: flex; gap: 3px; }
+.ap { width: 12px; height: 8px; background: #3a3e46; border-radius: 1px; }
+.ap.mid { width: 4px; background: #5a5f68; }
+.ap.up { background: var(--good); } .ap.down { background: var(--bad); }
+.talk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.talk-line { font-size: 21px; line-height: 1.4; color: #f1e9d4; max-width: 760px; }
+.talk-notes { display: flex; flex-direction: column; gap: 4px; }
+.talk-note { font-size: 14px; color: var(--muted); font-style: italic; }
+.talk-replies { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; min-height: 0; padding-right: 6px; scrollbar-width: thin; scrollbar-color: #444 transparent; }
+.reply { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 760px; text-align: left; padding: 7px 12px; font-size: 16px; background: #1f2226; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); }
+.reply:hover:not([disabled]) { border-color: var(--amber); background: #2a2d33; }
+.reply .rn { width: 18px; flex: none; color: var(--amber); font-size: 13px; }
+.reply .rt { flex: 1; }
+.reply.ask .rt { color: #c8d3de; }
+.reply.asked .rt { color: #8d96a0; }
+.reply.leave .rt { color: var(--muted); }
+.reply.poor { opacity: .5; cursor: default; }
+.rb { flex: none; font-size: 12px; padding: 1px 7px; border-radius: 3px; }
+.rb.chk { background: #3a3350; color: #d8ccff; }
+.rb.price { background: #3a3e46; color: #e3e5ea; }
+.l-you { font-size: 15px; line-height: 1.4; color: #b8c4cf; }
+.l-you .who { color: #8aa0b4; font-size: 13px; margin-right: 4px; }
+.mini.sick { background: #6f8a3c; color: #1a1c20; font-size: 12px; }
+
+.phone .talk { position: fixed; inset: 0; z-index: 40; flex-direction: column; gap: 10px; padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px); background: #0e0f12; }
+.phone .talk-who { width: auto; flex-direction: row; align-items: center; gap: 12px; padding: 0; }
+.phone .talk-who .pt { width: 72px; height: 72px; }
+.phone .talk-name { margin: 0; font-size: 17px; }
+.phone .talk-role { text-align: left; font-size: 13px; }
+.phone .talk-att { align-items: flex-start; margin: 0; }
+.phone .talk-line { font-size: 17px; }
+.phone .reply { font-size: 15px; padding: 10px 12px; }
+.phone .talk-main { gap: 10px; }

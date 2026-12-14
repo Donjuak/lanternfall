@@ -49,6 +49,7 @@
     for (let i = 0; i < 5; i++) pips += '<span class="pip' + (i < S.player.harm ? ' hurt' : '') + '"></span>';
     $('harm').innerHTML = pips;
     $('hunger').hidden = S.player.fed > 0;
+    $('sick').hidden = !(S.player.sick > 0);
     const silver = E.pack().find((e) => e.stack === 'silver');
     $('silver').textContent = silver ? silver.count : 0;
     const snd = AU() && AU().enabled();
@@ -130,6 +131,40 @@
       '<div class="map-canvas" style="width:' + M.w * k + 'px;height:' + M.h * k + 'px"><img src="assets/' + M.image + '" alt="Map of ' + esc(LF.MODULE.title) + '">' + pins + '</div>';
   }
 
+  // ---------- conversation ----------
+  const APPR = { might: 'Might', grace: 'Grace', wits: 'Wits', heart: 'Heart' };
+  function rollHTML(l) {
+    const sign = l.mod >= 0 ? '+' : '−';
+    return '<div class="l-roll px"><span class="die">' + l.dice[0] + '</span><span class="die">' + l.dice[1] + '</span>' +
+      '<span>' + APPR[l.approach] + ' 2d6 ' + sign + Math.abs(l.mod) + ' = ' + l.total + '</span><span class="band ' + l.band + '">' + BAND[l.band] + '</span></div>';
+  }
+  function renderTalk() {
+    const box = $('talk'), C = E.convo();
+    box.hidden = !C;
+    if (!C) return;
+    const npc = E.ent(C.npc), S = E.state();
+    // What happened since your last reply: dice, news, purchases (shown here so a phone needs no story log).
+    const log = S.log.filter((l) => !l.silent);
+    let lastYou = -1;
+    for (let i = log.length - 1; i >= 0; i--) if (log[i].k === 'you') { lastYou = i; break; }
+    const since = lastYou >= 0 ? log.slice(lastYou + 1) : [];
+    const notes = since.filter((l) => l.k === 'roll' || l.k === 'sys' || l.k === 'text').map((l) => l.k === 'roll' ? rollHTML(l) : '<div class="talk-note">' + esc(l.text) + '</div>').join('');
+    const replies = E.replies().map((r, i) => {
+      const badge = r.check ? '<span class="rb chk px">' + APPR[r.check] + '</span>'
+        : r.kind === 'buy' || r.kind === 'service' ? '<span class="rb price px">' + (r.price ? r.price + ' silver' : 'free') + '</span>' : '';
+      const cls = 'reply ' + r.kind + (r.asked ? ' asked' : '') + (r.afford === false ? ' poor' : '');
+      return '<button class="' + cls + '" data-reply="' + i + '"' + (r.afford === false ? ' disabled' : '') + '><span class="rn px">' + (i + 1) + '</span><span class="rt">' + esc(r.text) + '</span>' + badge + '</button>';
+    }).join('');
+    const att = E.attitude(npc.id);
+    let pips = '';
+    for (let a = -3; a <= 3; a++) pips += '<span class="ap' + (a === 0 ? ' mid' : '') + (att !== 0 && (a > 0 ? a <= att : a >= att) ? (att > 0 ? ' up' : ' down') : '') + '"></span>';
+    box.innerHTML = '<div class="talk-who">' + (npc.portrait ? '<img class="pt" src="assets/' + npc.portrait + '" alt="Portrait of ' + esc(npc.name) + '">' : '') +
+      '<div class="talk-id"><div class="talk-name px">' + esc(npc.name) + '</div><div class="talk-role">' + esc(npc.role || '') + '</div>' +
+      '<div class="talk-att"><span class="att-pips">' + pips + '</span><span class="px">' + E.attitudeName(npc.id) + '</span></div></div></div>' +
+      '<div class="talk-main"><div class="talk-line">' + esc(C.line) + '</div>' + (notes ? '<div class="talk-notes">' + notes + '</div>' : '') +
+      '<div class="talk-replies">' + replies + '</div></div>';
+  }
+
   // ---------- story log and chronicle ----------
   const BAND = { full: 'Full success', cost: 'Success at a cost', fail: 'Failure' };
   const APPROACH = { might: 'Might', grace: 'Grace', wits: 'Wits', heart: 'Heart' };
@@ -146,6 +181,7 @@
         if (l.k === 'cmd') return '<div class="l-cmd px">' + esc(l.text) + '</div>';
         if (l.k === 'npc') return '<div class="l-npc"><span class="who px">' + esc(l.who) + '</span> ' + esc(l.text) + '</div>';
         if (l.k === 'sys') return '<div class="l-sys">' + esc(l.text) + '</div>';
+        if (l.k === 'you') return '<div class="l-you"><span class="who px">You</span> ' + esc(l.text) + '</div>';
         if (l.k === 'roll') {
           const sign = l.mod >= 0 ? '+' : '−';
           return '<div class="l-roll px"><span class="die">' + l.dice[0] + '</span><span class="die">' + l.dice[1] + '</span>' +
@@ -220,7 +256,7 @@
     const S = E.state();
     const e = (S.focus && S.entities[S.focus]) || E.place();
     const big = e.portrait ? '<img class="pt" src="assets/' + e.portrait + '" alt="Portrait of ' + esc(e.name) + '" style="width:96px;height:96px">' : e.kind === 'place' ? '' : iconHTML(e, 64);
-    const sub = e.role || (e.kind === 'place' ? LF.MODULE.shard + ' · ' + LF.MODULE.title : e.kind === 'item' ? (e.loc === 'pack' ? 'In your pack' : 'Here') + (e.weight != null ? ' · weight ' + e.weight : '') + (e.value ? ' · worth ' + e.value + ' silver' : '') : '');
+    const sub = (e.role ? e.role + (e.kind === 'npc' && E.has(e, 'person') ? ' \u00b7 ' + E.attitudeName(e.id) : '') : '') || (e.kind === 'place' ? LF.MODULE.shard + ' · ' + LF.MODULE.title : e.kind === 'item' ? (e.loc === 'pack' ? 'In your pack' : 'Here') + (e.weight != null ? ' · weight ' + e.weight : '') + (e.value ? ' · worth ' + e.value + ' silver' : '') : '');
     const chips = E.shownTags(e).map((t) => {
       const d = CORE.tags[t];
       return '<span class="chip' + (d.family === 'state' ? ' st' : '') + '">' + (d.glyph ? glyphHTML(d.glyph, 18) : '') + esc(t) + '</span>';
@@ -241,7 +277,7 @@
 
   function render() {
     renderPtabs();
-    renderHeader(); renderScene(); renderMap(); renderLog(); renderPrompt(); renderVerbs(); renderHere(); renderPack(); renderInspector();
+    renderHeader(); renderScene(); renderMap(); renderTalk(); renderLog(); renderPrompt(); renderVerbs(); renderHere(); renderPack(); renderInspector();
     if (AU()) { AU().sync(); AU().cues(E.state().log); }
   }
 
@@ -285,8 +321,9 @@
 
   function bind() {
     document.addEventListener('click', (ev) => {
-      const t = ev.target.closest('[data-id],[data-verb],[data-ptab],[data-travel],[data-mark],#cancel,#tab-story,#tab-chronicle,#new-game,#map-btn,#map-close,#sound-btn');
+      const t = ev.target.closest('[data-reply],[data-id],[data-verb],[data-ptab],[data-travel],[data-mark],#cancel,#tab-story,#tab-chronicle,#new-game,#map-btn,#map-close,#sound-btn');
       if (!t) return;
+      if (t.dataset.reply != null) { if (!t.disabled) { E.reply(+t.dataset.reply); render(); } return; }
       if (t.dataset.travel) { const to = t.dataset.travel; ui.map = false; ui.mapNote = ''; E.travel(to); render(); return; }
       if (t.dataset.mark) { const m = LF.MODULE.map.marks.find((x) => x.id === t.dataset.mark); ui.mapNote = m.text; renderMap(); return; }
       if (t.id === 'map-btn' || t.id === 'map-close') { ui.map = !ui.map && t.id === 'map-btn'; ui.mapNote = ''; render(); return; }
@@ -304,7 +341,8 @@
     });
     document.addEventListener('keydown', (ev) => {
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
-      if (ev.key === 'Escape') { if (ui.map) ui.map = false; else { ui.pending = null; ui.flash = ''; } render(); }
+      if (ev.key === 'Escape') { if (ui.map) ui.map = false; else if (E.convo()) E.endTalk(); else { ui.pending = null; ui.flash = ''; } render(); }
+      else if (E.convo() && !ui.map && /^[1-9]$/.test(ev.key)) { const b = document.querySelector('[data-reply="' + (+ev.key - 1) + '"]'); if (b && !b.disabled) { E.reply(+ev.key - 1); render(); } }
       else if (ev.key === 'm' || ev.key === 'M') { ui.map = !ui.map; ui.mapNote = ''; render(); }
     });
     window.addEventListener('resize', () => { fit(); render(); });

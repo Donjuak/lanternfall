@@ -1,7 +1,7 @@
 // Lanternfall core rules as data: tags, glyphs, reactions, verbs and shared templates.
 // A module never changes these. It only adds its own tags and entities.
 window.LF = window.LF || {};
-LF.VERSION = 3;
+LF.VERSION = 4;
 
 LF.CORE = {
   // Order matches assets/tags.png (9x9 glyphs, left to right).
@@ -9,12 +9,12 @@ LF.CORE = {
     'flammable', 'wet', 'wood', 'cloth', 'stone', 'heavy', 'person', 'container', 'hidden', 'structure', 'ash', 'broken'],
 
   // Order matches assets/items.png (16x16 icons).
-  icons: ['cutlass', 'lantern', 'rope', 'fish', 'silver', 'letter', 'bread', 'rum', 'net', 'rock', 'tankard', 'ashes', 'glass'],
+  icons: ['cutlass', 'lantern', 'rope', 'fish', 'silver', 'letter', 'bread', 'rum', 'net', 'rock', 'tankard', 'ashes', 'glass', 'fish-cooked', 'fish-burnt', 'stew'],
 
   // Order matches assets/verbs.png (12x12 icons).
   verbIcons: ['look', 'talk', 'take', 'give', 'use', 'search', 'throw', 'attack', 'go', 'drop', 'eat', 'wait'],
 
-  // family: kind | material | property | state | element | social | trait
+  // family: kind | material | property | state | element | social | trait | skill
   // glyph: which glyph draws it (none = text only). implies: tags it brings along.
   // quiet: an internal tag the player never sees as a chip.
   tags: {
@@ -51,7 +51,10 @@ LF.CORE = {
     wick: { family: 'property', quiet: true },
     valuable: { family: 'social', glyph: 'valuable' },
 
-    burning: { family: 'state', glyph: 'fire', implies: ['fire', 'light'] },
+    burning: { family: 'state', glyph: 'fire', implies: ['fire', 'light', 'heat'] },
+    raw: { family: 'state' },
+    cooked: { family: 'state', glyph: 'edible' },
+    burnt: { family: 'state', glyph: 'ash' },
     lit: { family: 'state', glyph: 'light', implies: ['fire', 'light'] },
     wet: { family: 'state', glyph: 'wet' },
     broken: { family: 'state', glyph: 'broken' },
@@ -64,13 +67,34 @@ LF.CORE = {
     water: { family: 'element', glyph: 'sea' },
     light: { family: 'element', glyph: 'light', quiet: true },
     ash: { family: 'element', glyph: 'ash' },
+    heat: { family: 'element', glyph: 'fire', quiet: true },
 
     old: { family: 'social', glyph: 'old' },
     sea: { family: 'social', glyph: 'sea' },
 
     wary: { family: 'trait' }, sailor: { family: 'trait' }, 'one-eyed': { family: 'trait' },
     sleepy: { family: 'trait' }, lazy: { family: 'trait' }, warm: { family: 'trait' }, nosy: { family: 'trait' },
-    proud: { family: 'trait' }
+    proud: { family: 'trait' },
+
+    // Skills: what a person can do to your things. See skills below.
+    cook: { family: 'skill', glyph: 'edible' }, smith: { family: 'skill', glyph: 'metal' }, mender: { family: 'skill', glyph: 'cloth' }
+  },
+
+  // A skill lets a person carry out a transformation for you, on items of the families it covers.
+  // A cook can cook your fish; a smith cannot, but could mend a blade once mending exists.
+  skills: {
+    cook: { name: 'cooking', covers: ['food'], transform: 'cook', price: 2, ask: 'Could you cook {T} for me?' }
+  },
+
+  // Transformations change what an item is. An item opts in with becomes: { <transform>: { full, cost, fail } },
+  // naming the templates it turns into for each check result. A transformation is done by heat
+  // (USE the item on something with the heat tag) with a check, or by a person with the skill, who never fails.
+  transforms: {
+    cook: {
+      needs: ['raw'], by: 'heat', check: 'wits', mins: 15, skillMins: 20, label: 'Wits, to cook {T}',
+      say: { full: 'You cook {T} over the flames. It comes out golden and flaking.', cost: 'You cook {T}, but leave it on too long. One side is burnt.', fail: 'You lose {T} in the coals. What you fish out is black and hard.' },
+      skillSay: '{N} takes {T} into the back. When it comes out, it is cooked perfectly.'
+    }
   },
 
   // When an entity carrying `when` touches one carrying every tag in `meets` (and none in `unless`),

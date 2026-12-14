@@ -23,10 +23,14 @@
   E.newGame = function (seed) {
     const M = LF.MODULE;
     S = {
-      v: 1, rng: seed || (Date.now() & 0x7fffffff), t: M.start.t, weather: M.start.weather, place: M.start.place,
-      player: clone(M.player), entities: {}, order: [], log: [], events: [], next: 1, focus: null, talk: {}, alarmed: {}
+      v: 2, rng: seed || (Date.now() & 0x7fffffff), t: M.start.t, weather: M.start.weather, place: M.start.place,
+      player: clone(M.player), entities: {}, order: [], log: [], events: [], next: 1, focus: null, talk: {}, alarmed: {},
+      att: {}, topics: {}, flags: {}, said: {}, met: {}, stock: {}, conv: null
     };
+    S.player.sick = 0;
     M.entities.forEach((e) => addEntity(clone(e)));
+    all().filter((e) => e.kind === 'npc').forEach((n) => { S.att[n.id] = n.attitude || 0; });
+    (M.startTopics || []).forEach((t) => { S.topics[t] = 1; });
     const p = ent(S.place);
     S.visited = {}; S.visited[S.place] = 1;
     say('cmd', 'ARRIVE · ' + p.name.toUpperCase(), { cue: 'step' });
@@ -38,13 +42,22 @@
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
       const s = JSON.parse(raw);
-      if (s.v !== 1) return false;
+      if (s.v !== 1 && s.v !== 2) return false;
       S = s;
+      if (S.v === 1) { // version_3 saves: add what conversations and cooking need
+        Object.assign(S, { v: 2, att: {}, topics: {}, flags: {}, said: {}, met: {}, stock: {}, conv: null });
+        S.player.sick = 0;
+        all().filter((e) => e.kind === 'npc').forEach((n) => { const m = LF.MODULE.entities.find((x) => x.id === n.id); S.att[n.id] = m && m.attitude || 0; });
+        (LF.MODULE.startTopics || []).forEach((t) => { S.topics[t] = 1; });
+        const cod = S.entities.cod;
+        if (cod) { cod.name = 'Raw cod'; cod.states.raw = 1; }
+      }
       if (!S.visited) { S.visited = {}; S.visited[S.place] = 1; }
       // A newer module may add fields (a map spot, a sound profile): give them to saved entities.
       LF.MODULE.entities.forEach((m) => {
         const e = S.entities[m.id];
         if (e) Object.keys(m).forEach((k) => { if (!(k in e) || LAYOUT.indexOf(k) >= 0) e[k] = clone(m[k]); });
+        if (e && e.kind !== 'item') (m.tags || []).forEach((t) => { if (e.tags.indexOf(t) < 0) e.tags.push(t); });
       });
       return true;
     } catch (err) { return false; }
@@ -175,6 +188,7 @@
     S.events.push({ day: E.day(), time: E.clock(), place: E.place().name, what: what, weight: weight, seen: wit.map((n) => n.name) });
     S.sawAt = S.sawAt || {};
     wit.forEach((n) => {
+      if (weight >= 2) S.att[n.id] = Math.max(-3, (S.att[n.id] || 0) - (weight >= 3 ? 2 : 1));
       if (n.saw && (S.sawAt[n.id] == null || S.t - S.sawAt[n.id] >= 30 || weight >= 3 && S.sawAt[n.id] !== S.t)) { say('sys', n.saw); S.sawAt[n.id] = S.t; }
     });
     if (!wit.length && weight >= 2) say('sys', 'Nobody saw.');
@@ -185,6 +199,7 @@
     const a = d6(), b = d6();
     let mod = (S.player.approaches[approach] || 0) + (bonus || 0);
     if (S.player.fed <= 0) mod -= 1;
+    if (S.player.sick > 0) mod -= 1;
     mod = Math.min(3, mod);
     const total = a + b + mod;
     const band = total >= 10 ? 'full' : total >= 7 ? 'cost' : 'fail';
@@ -287,6 +302,10 @@
       if (p && p.outdoor && S.weather === 'rain' && has(e, 'flammable') && !has(e, 'tar') && !has(e, 'burning') && !has(e, 'wet') && rand() < mins / 40) e.states.wet = 1;
     });
     S.player.fed -= mins;
+    if (S.player.sick > 0) {
+      S.player.sick -= mins;
+      if (S.player.sick <= 0) { S.player.sick = 0; say('sys', 'Your stomach settles.'); }
+    }
   }
   function advance(mins) {
     const before = S.player.fed;
@@ -336,11 +355,19 @@
       notes.push(inside.length ? 'Inside: ' + inside.map(the).join(', ') + '.' : 'There is nothing inside.');
     }
     say('text', [text].concat(notes).join(' '));
+    (e.learns || []).forEach(learn);
     return 1;
   };
 
   V.talk = function (e) {
+    S.conv = null;
     if (e.kind !== 'npc') { say('text', cap(the(e)) + ' has nothing to say.'); return 0; }
+    if (e.loc !== S.place) { say('text', cap(the(e)) + ' is not here.'); return 0; }
+    if (has(e, 'person') && dialogueOf(e)) {
+      if (e.states.dozing && e.wake) { delete e.states.dozing; say('text', e.wake); }
+      openTalk(e);
+      return 2;
+    }
     if (e.states.dozing && e.wake) { delete e.states.dozing; say('text', e.wake); return 2; }
     const i = S.talk[e.id] || 0;
     S.talk[e.id] = (i + 1) % e.greet.length;
@@ -388,6 +415,8 @@
     if (b.kind === 'place' || b.kind === 'exit') { say('text', 'Nothing happens.'); return 0; }
     if (E.tooDark() && !inPack(b)) { say('text', 'Too dark to see what you are doing.'); return 1; }
     if (a.far || b.far) { say('text', 'It is too far below to reach.'); return 0; }
+    const tm = byHeat(a, b) || byHeat(b, a);
+    if (tm != null) return tm;
     const r = react(a, b) || react(b, a);
     if (!r) { say('text', 'You try ' + the(a) + ' on ' + the(b) + '. Nothing comes of it.'); return 2; }
     if (r.id === 'unseal') event('Broke a Guild seal', 1);
@@ -400,7 +429,7 @@
       return 1;
     }
     if (has(a, 'edible')) return V.eat(a);
-    if (has(a, 'document')) { say('text', a.text); return 2; }
+    if (has(a, 'document')) { say('text', a.text); (a.learns || []).forEach(learn); return 2; }
     say('text', 'You turn ' + the(a) + ' over in your hands. It does nothing by itself.');
     return 1;
   }
@@ -483,8 +512,11 @@
     if (has(e, 'drink')) {
       say('text', e.icon === 'rum' ? 'You drink deep. The rum burns all the way down, and the world gets warmer.' : 'You drain ' + the(e) + '.');
       if (e.icon === 'tankard') { e.tags = e.tags.filter((t) => t !== 'drink'); e.name = 'Empty tankard'; e.text = 'Pewter, dented, empty.'; return 5; }
+    } else if (has(e, 'raw')) {
+      say('text', 'You eat ' + the(e) + ' raw. It is cold, slick and very fishy.');
+      if (rand() < 0.6) { S.player.sick = 240; say('sys', 'Your stomach turns. Checks are at -1 for a few hours.'); }
     } else say('text', 'You eat ' + the(e) + '. Hunger fades.');
-    S.player.fed = Math.max(S.player.fed, 0) + 360;
+    S.player.fed = Math.max(S.player.fed, 0) + (e.fed || (has(e, 'raw') ? 180 : 360));
     remove(e);
     return 5;
   };
@@ -511,6 +543,7 @@
     if (!vdef) return;
     const label = verb === 'wait' ? 'WAIT · ONE HOUR'
       : vdef.label + (a ? ' · ' + a.name.toUpperCase() : '') + (b && b.id !== a.id ? (verb === 'throw' ? ' AT ' : ' ON ') + b.name.toUpperCase() : '');
+    if (verb !== 'talk') S.conv = null;
     say('cmd', label);
     let res = V[verb](a, b);
     let after = null;
@@ -544,6 +577,7 @@
   E.travel = function (to) {
     const mins = E.route(to);
     if (mins == null || to === S.place) return;
+    S.conv = null;
     if (E.tooDark()) { say('cmd', 'TRAVEL'); say('text', 'It is too dark to find the way. You need a light.'); save(); return; }
     const p = ent(to);
     say('cmd', 'TRAVEL · ' + p.name.toUpperCase() + ' · ' + mins + ' MIN', { cue: 'step' });
@@ -554,5 +588,217 @@
     S.focus = null;
     save();
   };
+  // ---------- transformations: cooking and the like ----------
+  // An item opts in with becomes: { cook: { full, cost, fail } } naming the templates it turns into.
+  function canTransform(item, tid) {
+    const T = CORE.transforms[tid];
+    return !!(T && item.becomes && item.becomes[tid] && T.needs.every((t) => has(item, t)));
+  }
+  function transformInto(item, tid, band) {
+    const tpl = item.becomes[tid][band];
+    const extra = item.spot ? { spot: item.spot } : null;
+    const loc = item.loc;
+    remove(item);
+    return tpl ? spawn(tpl, loc, extra) : null;
+  }
+  function byHeat(item, src) {
+    for (const tid in CORE.transforms) {
+      const T = CORE.transforms[tid];
+      if (T.by !== 'heat' || !canTransform(item, tid) || !has(src, 'heat')) continue;
+      if (!inPack(item) && item.loc !== S.place) return null;
+      const band = check(T.check, 0, T.label.replace('{T}', the(item)));
+      say('text', T.say[band].replace('{T}', the(item)));
+      if (band === 'fail') say('sys', '', { cue: 'hiss', silent: true });
+      transformInto(item, tid, band);
+      return T.mins;
+    }
+    return null;
+  }
+
+  // ---------- topics and attitude ----------
+  function learn(t) {
+    if (S.topics[t]) return;
+    S.topics[t] = 1;
+    const def = (LF.MODULE.topics || {})[t];
+    say('sys', 'New topic: ' + (def ? def.name : t) + '. You can ask people about it.', { cue: 'pick' });
+  }
+  E.topics = () => Object.keys(S.topics);
+  const ATT = ['Hostile', 'Cold', 'Wary', 'Neutral', 'Friendly', 'Warm', 'Devoted'];
+  E.attitude = (id) => S.att[id] || 0;
+  E.attitudeName = (id) => ATT[Math.max(-3, Math.min(3, E.attitude(id))) + 3];
+  function bump(npc, n) {
+    const before = E.attitude(npc.id);
+    S.att[npc.id] = Math.max(-3, Math.min(3, before + n));
+    if (S.att[npc.id] !== before) say('sys', npc.name + ' seems ' + (n > 0 ? 'warmer' : 'cooler') + ' towards you. (' + E.attitudeName(npc.id) + ')');
+  }
+
+  // ---------- silver ----------
+  const purse = () => E.pack().find((e) => e.stack === 'silver');
+  E.silver = () => (purse() ? purse().count : 0);
+  function pay(n) {
+    const p = purse();
+    if (!p || p.count < n) return false;
+    p.count -= n;
+    if (p.count <= 0) remove(p);
+    return true;
+  }
+  function earn(n) {
+    const p = purse();
+    if (p) p.count += n; else spawn('silver-coins', 'pack', { count: n });
+  }
+
+  // ---------- conversations ----------
+  // A module gives each person a dialogue: nodes with a line and replies, plus topics they can be asked about.
+  // Every node also offers the standard replies: ask about known topics, buy, services, and leave.
+  const dialogueOf = (npc) => (LF.MODULE.dialogue || {})[npc.id];
+  // x names an item id, a template (its copies are id-number), or a tag.
+  const isA = (e, x) => e.id === x || /^(.*)-\d+$/.test(e.id) && e.id.replace(/-\d+$/, '') === x || has(e, x);
+  function packHas(x) {
+    return E.pack().some((e) => isA(e, x));
+  }
+  function ok(npc, c) {
+    if (!c) return true;
+    if (c.att != null && E.attitude(npc.id) < c.att) return false;
+    if (c.attBelow != null && E.attitude(npc.id) >= c.attBelow) return false;
+    if (c.knows && !S.topics[c.knows]) return false;
+    if (c.has && !packHas(c.has)) return false;
+    if (c.lacks && packHas(c.lacks)) return false;
+    if (c.flag && !S.flags[c.flag]) return false;
+    if (c.noflag && S.flags[c.noflag]) return false;
+    if (c.night != null && E.isNight() !== c.night) return false;
+    return true;
+  }
+  function apply(npc, d) {
+    if (!d) return;
+    if (d.att) bump(npc, d.att);
+    (d.learn || []).forEach(learn);
+    if (d.flag) S.flags[d.flag] = 1;
+    if (d.take) {
+      const it = E.pack().find((e) => isA(e, d.take));
+      if (it) { say('text', 'You hand over ' + the(it) + '.'); remove(it); }
+    }
+    if (d.give) { const it = intoPack(spawn(d.give, 'pack')); say('text', npc.name + ' gives you ' + the(it) + '.', { cue: 'pick' }); }
+    if (d.silver > 0) { earn(d.silver); say('text', npc.name + ' gives you ' + d.silver + ' silver.'); }
+    if (d.event) event(d.event, d.weight || 1);
+  }
+  function nodeOf(npc, id) { const D = dialogueOf(npc); return D && D.nodes[id]; }
+  function enter(npc, id) {
+    const n = nodeOf(npc, id);
+    if (!n) {
+      S.conv.node = 'hub';
+      const g = { sold: '\u201cPleasure doing business.\u201d', served: '\u201cThere you are. Mind, it\u2019s hot.\u201d', broke: '\u201cYou haven\u2019t the silver for that.\u201d' }[id];
+      if (g) { S.conv.line = g; say('npc', g, { who: npc.name }); }
+      return;
+    }
+    S.conv.node = id;
+    let line = n.say;
+    if (line == null) { // the hub greets with the person's rotating lines
+      const i = S.talk[npc.id] || 0;
+      S.talk[npc.id] = (i + 1) % npc.greet.length;
+      line = npc.greet[i];
+    }
+    if (Array.isArray(line)) line = line[Math.floor(rand() * line.length)];
+    S.conv.line = line;
+    say('npc', line, { who: npc.name });
+    apply(npc, n.do);
+  }
+  function openTalk(npc) {
+    const D = dialogueOf(npc);
+    S.conv = { npc: npc.id, node: 'hub', line: '' };
+    let start = 'hub';
+    if (E.attitude(npc.id) <= -2 && D.nodes.cold) start = 'cold';
+    else if (!S.met[npc.id] && D.nodes.first) start = 'first';
+    S.met[npc.id] = 1;
+    enter(npc, start);
+  }
+  E.convo = () => S.conv;
+
+  // The replies on offer right now, in order: this node's own, topics, buying, services, leave.
+  E.replies = function () {
+    if (!S.conv) return [];
+    const npc = ent(S.conv.npc), D = dialogueOf(npc), n = nodeOf(npc, S.conv.node) || {};
+    const out = [];
+    // A node with no replies of its own falls back to the hub's, so the talk can go on.
+    const hub = (nodeOf(npc, 'hub') || {}).replies || [];
+    let own = n.replies || hub;
+    // A first meeting offers its own openers, then the hub's other replies.
+    if (S.conv.node === 'first' && n.replies) own = own.concat(hub.filter((h) => !own.some((o) => o.text === h.text)));
+    own.forEach((r, i) => {
+      const key = npc.id + ':' + (r.key || r.text); // the same line said in one node counts in all
+      if (!ok(npc, r.if) || (r.once && S.said[key])) return;
+      out.push({ kind: 'tree', key: key, text: r.text, check: r.check ? r.check.a : null, r: r });
+    });
+    if (!n.only) {
+      Object.keys(D.asks || {}).filter((t) => S.topics[t]).forEach((t) => {
+        const def = (LF.MODULE.topics || {})[t];
+        out.push({ kind: 'ask', topic: t, text: 'Ask about ' + (def ? def.name : t), asked: !!S.said[npc.id + ':ask:' + t] });
+      });
+      (npc.sells || []).forEach((s, i) => {
+        let item = s.id ? ent(s.id) : null;
+        if (s.id && (!item || inPack(item) || item.owner !== npc.id)) return;
+        if (s.tpl && (S.stock[npc.id + i] || 0) >= (s.stock || 99)) return;
+        const T = CORE.templates[s.tpl] || LF.MODULE.templates[s.tpl];
+        const name = item ? the(item) : 'a ' + T.name.charAt(0).toLowerCase() + T.name.slice(1);
+        out.push({ kind: 'buy', i: i, text: 'Buy ' + name, price: s.price, afford: E.silver() >= s.price });
+      });
+      npc.tags.filter((t) => CORE.skills[t]).forEach((sk) => {
+        const K = CORE.skills[sk];
+        E.pack().filter((it) => canTransform(it, K.transform) && K.covers.some((f) => has(it, f))).forEach((it) => {
+          const price = E.attitude(npc.id) >= 2 ? 0 : K.price;
+          out.push({ kind: 'service', skill: sk, item: it.id, text: K.ask.replace('{T}', the(it)), price: price, afford: E.silver() >= price });
+        });
+      });
+    }
+    out.push({ kind: 'leave', text: n.leaveText || 'Leave' });
+    return out;
+  };
+
+  E.reply = function (index) {
+    const r = E.replies()[index];
+    if (!r || !S.conv) return;
+    const npc = ent(S.conv.npc), D = dialogueOf(npc);
+    let mins = 1;
+    if (r.kind !== 'leave') say('you', r.text);
+    if (r.kind === 'tree') {
+      const R = r.r;
+      if (R.once) S.said[r.key] = 1;
+      apply(npc, R.do);
+      let go = R.go;
+      if (R.check) {
+        const band = check(R.check.a, R.check.bonus || 0, R.check.label || '');
+        go = R.check[band];
+      }
+      if (R.end) { if (go) enter(npc, go); S.conv = null; }
+      else enter(npc, go || 'back');
+    } else if (r.kind === 'ask') {
+      S.said[npc.id + ':ask:' + r.topic] = 1;
+      let go = D.asks[r.topic];
+      if (Array.isArray(go)) go = (go.find((g) => ok(npc, g.if)) || {}).go;
+      enter(npc, go);
+    } else if (r.kind === 'buy') {
+      if (!pay(r.price)) { enter(npc, 'broke'); save(); return; }
+      const s = npc.sells[r.i];
+      let item = s.id ? ent(s.id) : spawn(s.tpl, 'pack');
+      if (s.tpl) S.stock[npc.id + r.i] = (S.stock[npc.id + r.i] || 0) + 1;
+      delete item.owner;
+      item = intoPack(item);
+      say('text', 'You buy ' + the(item) + ' for ' + r.price + ' silver.', { cue: 'pick' });
+      enter(npc, 'sold');
+    } else if (r.kind === 'service') {
+      if (r.price && !pay(r.price)) { enter(npc, 'broke'); save(); return; }
+      const K = CORE.skills[r.skill], T = CORE.transforms[K.transform], it = ent(r.item);
+      say('text', T.skillSay.replace('{N}', npc.name).replace('{T}', the(it)) + (r.price ? ' It costs you ' + r.price + ' silver.' : ' She waves away your silver.'));
+      transformInto(it, K.transform, 'full');
+      mins = T.skillMins;
+      enter(npc, 'served');
+    } else {
+      say('npc', (nodeOf(npc, S.conv.node) || {}).bye || D.bye || '“Mind how you go.”', { who: npc.name });
+      S.conv = null;
+    }
+    advance(mins);
+    save();
+  };
+  E.endTalk = function () { S.conv = null; save(); };
+
   E.setFocus = function (id) { S.focus = id; save(); };
 })();

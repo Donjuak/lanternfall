@@ -1,5 +1,19 @@
 # Changelog
 
+## version_4 — 15 December 2026
+
+Conversations, and food that changes.
+
+- TALK to Orsa, Pell or Ma Teague and a conversation window opens over the scene, with their portrait and numbered replies. Click a reply, or press its number. Escape or Leave ends it.
+- Replies can change things: what people think of you, what you know, what you carry. Some replies need a check, marked with the approach. The dice show in the window.
+- Topics: reading, looking and listening teach you topics, and you can ask anyone about a topic you know. Not everyone will answer a stranger.
+- Attitude: each person runs from Hostile to Devoted, shown in the window and on their card. Being seen doing something bad lowers it. A hostile person barely talks.
+- Buying: Orsa and Ma Teague sell things. Prices show on the reply, and you can't buy what you can't afford.
+- Item states. The cod is now raw. Eat it raw and it might turn your stomach (queasy: -1 to checks for a few hours). USE it on a fire to cook it with a Wits check: cooked, burnt or charred. Or ask someone who can cook.
+- Skills: a person's skill decides what they can do for your things. Ma Teague cooks; Orsa is a sailor, not a cook.
+- New pictures for cooked cod, burnt cod and a bowl of stew.
+- Saves from version_3 carry on: they pick up conversations, and the cod becomes raw.
+
 ## version_3 — 15 December 2026
 
 A bigger view, a map, and sound.
